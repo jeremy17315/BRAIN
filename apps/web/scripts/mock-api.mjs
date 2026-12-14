@@ -341,6 +341,7 @@ function archiveEntity(kind, e) {
   if (kind === 'notes' || kind === 'resources') copy.archivedAt = nowIso();
   else copy.status = 'ARCHIVED';
   copy.updatedAt = nowIso();
+  if (copy.version !== undefined) copy.version += 1;
   return copy;
 }
 function restoreEntity(kind, e) {
@@ -348,7 +349,37 @@ function restoreEntity(kind, e) {
   if (kind === 'notes' || kind === 'resources') copy.archivedAt = null;
   else copy.status = kind === 'projects' ? 'IDEA' : kind === 'goals' ? 'NOT_STARTED' : 'NEW';
   copy.updatedAt = nowIso();
+  if (copy.version !== undefined) copy.version += 1;
   return copy;
+}
+
+// --- Verrou optimiste (If-Match / expectedVersion) ---
+// Retourne null si la requête est valide, ou un objet { status, body } si elle ne l'est pas.
+function checkVersion(req, body, entity) {
+  if (!entity) return null;
+  const header = req.headers['if-match'];
+  const raw =
+    body?.expectedVersion !== undefined
+      ? body.expectedVersion
+      : header && /^\s*(\d+)\s*$/.test(String(header))
+        ? Number(String(header).trim())
+        : undefined;
+  if (raw === undefined || raw === null) return null; // pas de verrou demandé
+  const expected = Number(raw);
+  if (Number.isNaN(expected)) {
+    return { status: 400, body: { message: 'If-Match/expectedVersion invalide.' } };
+  }
+  if (entity.version !== expected) {
+    return {
+      status: 409,
+      body: {
+        message: `Conflit de version : version attendue ${expected}, serveur ${entity.version}.`,
+        expectedVersion: expected,
+        serverVersion: entity.version,
+      },
+    };
+  }
+  return null;
 }
 
 // --- Dashboard (dérivé de l'état courant) ---
@@ -496,11 +527,17 @@ async function handleRequest(req, res) {
     const entity = find(db.calendarEvents, id);
     if (method === 'PATCH' || method === 'PUT') {
       if (!entity) return sendJson(res, 404, { message: 'Introuvable' });
+      const conflict = checkVersion(req, body, entity);
+      if (conflict) return sendJson(res, conflict.status, conflict.body);
       const updated = applyUpdate('calendarEvents', entity, body);
       db.calendarEvents = db.calendarEvents.map((x) => (x.id === id ? updated : x));
       return sendJson(res, 200, hydrate('calendarEvents', updated));
     }
     if (method === 'DELETE') {
+      if (entity) {
+        const conflict = checkVersion(req, body, entity);
+        if (conflict) return sendJson(res, conflict.status, conflict.body);
+      }
       db.calendarEvents = db.calendarEvents.filter((x) => x.id !== id);
       return sendJson(res, 200, { success: true });
     }
@@ -527,6 +564,10 @@ async function handleRequest(req, res) {
       if (sub) {
         const entity = find(db[kind], id);
         if (!entity) return sendJson(res, 404, { message: 'Introuvable' });
+        if (sub !== 'transform') {
+          const conflict = checkVersion(req, body, entity);
+          if (conflict) return sendJson(res, conflict.status, conflict.body);
+        }
         if (sub === 'archive') {
           const updated = archiveEntity(kind, entity);
           db[kind] = db[kind].map((x) => (x.id === id ? updated : x));
@@ -546,6 +587,8 @@ async function handleRequest(req, res) {
           const project = buildProject({ ...body, name: body.name || entity.title, originIdeaId: entity.id });
           db.projects.push(project);
           entity.transformedProject = { id: project.id, name: project.name };
+          entity.version = (entity.version ?? 1) + 1;
+          entity.updatedAt = nowIso();
           return sendJson(res, 200, hydrate('projects', project));
         }
         return sendJson(res, 404, { message: 'Sous-action inconnue' });
@@ -560,11 +603,18 @@ async function handleRequest(req, res) {
       if (method === 'PATCH' || method === 'PUT') {
         const entity = find(db[kind], id);
         if (!entity) return sendJson(res, 404, { message: 'Introuvable' });
+        const conflict = checkVersion(req, body, entity);
+        if (conflict) return sendJson(res, conflict.status, conflict.body);
         const updated = applyUpdate(kind, entity, body);
         db[kind] = db[kind].map((x) => (x.id === id ? updated : x));
         return sendJson(res, 200, hydrate(kind, updated));
       }
       if (method === 'DELETE') {
+        const entity = find(db[kind], id);
+        if (entity) {
+          const conflict = checkVersion(req, body, entity);
+          if (conflict) return sendJson(res, conflict.status, conflict.body);
+        }
         db[kind] = db[kind].filter((x) => x.id !== id);
         return sendJson(res, 200, { success: true });
       }
