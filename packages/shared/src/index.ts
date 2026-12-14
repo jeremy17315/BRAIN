@@ -351,3 +351,75 @@ export interface Paginated<T> {
   pageSize: number;
   totalPages: number;
 }
+
+// --- Phase 6 : synchronisation hors ligne ---
+
+/** Ressources synchronisables (réutiliser les versions du schéma). */
+export type SyncResourceType =
+  | 'idea'
+  | 'project'
+  | 'task'
+  | 'goal'
+  | 'note'
+  | 'resource'
+  | 'category'
+  | 'reminder'
+  | 'calendarEvent';
+
+/** Ensemble des opérations pouvant passer par la file d'attente hors ligne. */
+export type SyncOperation =
+  | 'create'
+  | 'update'
+  | 'archive'
+  | 'restore'
+  | 'duplicate'
+  | 'transform'
+  | 'delete';
+
+/**
+ * Entrée de la file d'attente hors ligne.
+ * `id` fait office d'identifiant d'idempotence : le rejoueur l'envoie
+ * comme en-tête Idempotency-Key pour éviter les doubles exécutions.
+ */
+export interface SyncOutboxEntry {
+  /** Identifiant d'idempotence (stable pour toute la durée de vie de la mutation). */
+  id: string;
+  operation: SyncOperation;
+  resourceType: SyncResourceType;
+  /** null pour les créations (la ressource n'existe pas encore côté serveur). */
+  resourceId: string | null;
+  /** Chemin relatif de l'API, ex. `/ideas/i1` ou `/ideas/i1/transform`. */
+  endpoint: string;
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  body?: Record<string, unknown>;
+  /** Version attendue du serveur avant l'opération (null = création). */
+  expectedVersion: number | null;
+  createdAt: string;
+}
+
+/** Conflits de version — visible côté UI pour résolution explicite. */
+export interface SyncConflict {
+  outboxEntryId: string;
+  resourceType: SyncResourceType;
+  resourceId: string | null;
+  expectedVersion: number | null;
+  serverVersion: number | null;
+  message: string;
+  detectedAt: string;
+}
+
+/** Résultat d'un rejeu d'entrée de la file d'attente. */
+export interface SyncReplayResult {
+  outboxEntryId: string;
+  status: 'replayed' | 'conflict' | 'failed';
+  message?: string;
+}
+
+/** Résumé des motifs de conflits et d'échecs par resourceType. */
+export interface SyncStatusSummary {
+  pending: number;
+  replayed: number;
+  conflicts: number;
+  failed: number;
+  lastReplayedAt: string | null;
+}
