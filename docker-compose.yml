@@ -1,0 +1,121 @@
+name: brain
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: brain-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-brain}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini dans .env}
+      POSTGRES_DB: ${POSTGRES_DB:-brain}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - brain-network
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: development
+    container_name: brain-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL doit être défini dans .env}
+      PORT: 3001
+      API_PREFIX: api/v1
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET doit être défini dans .env}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_SECONDS: ${REFRESH_TOKEN_TTL_SECONDS:-2592000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      MAX_ATTACHMENT_SIZE_BYTES: ${MAX_ATTACHMENT_SIZE_BYTES:-10485760}
+      ATTACHMENT_ALLOWED_MIME_TYPES: ${ATTACHMENT_ALLOWED_MIME_TYPES:-image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,text/markdown,application/json,application/zip}
+      UPLOAD_DIR: /app/uploads
+      SEED_OWNER_EMAIL: ${SEED_OWNER_EMAIL:-}
+      SEED_OWNER_PASSWORD: ${SEED_OWNER_PASSWORD:-}
+      SEED_OWNER_FIRST_NAME: ${SEED_OWNER_FIRST_NAME:-}
+      SEED_OWNER_LAST_NAME: ${SEED_OWNER_LAST_NAME:-}
+      SEED_OWNER_LOCALE: ${SEED_OWNER_LOCALE:-fr-FR}
+      SEED_OWNER_TIMEZONE: ${SEED_OWNER_TIMEZONE:-UTC}
+      CHOKIDAR_USEPOLLING: 'true'
+    ports:
+      - '${API_PORT:-3001}:3001'
+    volumes:
+      - .:/app
+      - api-root-node-modules:/app/node_modules
+      - api-app-node-modules:/app/apps/api/node_modules
+      - shared-node-modules:/app/packages/shared/node_modules
+      - attachments-data:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'wget -q -O /dev/null http://localhost:3001/api/v1/health/ready || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - brain-network
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: development
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001/api/v1}
+        NEXT_PUBLIC_API_DOCS_URL: ${NEXT_PUBLIC_API_DOCS_URL:-http://localhost:3001/docs}
+    container_name: brain-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      API_INTERNAL_URL: http://api:3001/api/v1
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001/api/v1}
+      NEXT_PUBLIC_API_DOCS_URL: ${NEXT_PUBLIC_API_DOCS_URL:-http://localhost:3001/docs}
+      WATCHPACK_POLLING: 'true'
+    ports:
+      - '${WEB_PORT:-3000}:3000'
+    volumes:
+      - .:/app
+      - web-root-node-modules:/app/node_modules
+      - web-app-node-modules:/app/apps/web/node_modules
+      - shared-node-modules:/app/packages/shared/node_modules
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://localhost:3000/ || exit 1']
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    networks:
+      - brain-network
+
+volumes:
+  postgres-data:
+  api-root-node-modules:
+  api-app-node-modules:
+  web-root-node-modules:
+  web-app-node-modules:
+  shared-node-modules:
+  attachments-data:
+
+networks:
+  brain-network:
+    driver: bridge

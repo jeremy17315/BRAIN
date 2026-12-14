@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.bin/
+
+# Builds
+dist/
+.next/
+out/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data
+coverage/
+*.log
+uploads/
+backups/
+
+# Expo / React Native
+.expo/
+apps/mobile/*.jks
+apps/mobile/*.p8
+apps/mobile/*.p12
+apps/mobile/*.key
+apps/mobile/*.mobileprovision
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Generated files
+apps/api/src/generated/

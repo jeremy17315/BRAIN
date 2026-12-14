@@ -1,0 +1,555 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum IdeaStatus {
+  NEW
+  TO_STUDY
+  PLANNED
+  TRANSFORMED
+  ABANDONED
+  ARCHIVED
+}
+
+enum ProjectStatus {
+  IDEA
+  TO_PLAN
+  PLANNED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  ABANDONED
+  ARCHIVED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  WAITING
+  DONE
+  CANCELLED
+}
+
+enum GoalStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  ON_HOLD
+  ACHIEVED
+  ABANDONED
+  ARCHIVED
+}
+
+enum ResourceType {
+  LINK
+  DOCUMENTATION
+  GITHUB_REPOSITORY
+  IMAGE
+  PDF
+  FILE
+  OTHER
+}
+
+enum ReminderChannel {
+  IN_APP
+  LOCAL_NOTIFICATION
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  DISMISSED
+  CANCELLED
+}
+
+enum EntityType {
+  CATEGORY
+  IDEA
+  PROJECT
+  TASK
+  SUBTASK
+  GOAL
+  NOTE
+  RESOURCE
+  CALENDAR_EVENT
+  REMINDER
+  ATTACHMENT
+  TAG
+}
+
+enum SyncOperationType {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+enum SyncOperationStatus {
+  PENDING
+  APPLIED
+  CONFLICT
+  REJECTED
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(320)
+  passwordHash String    @db.Text
+  firstName    String    @db.VarChar(100)
+  lastName     String?   @db.VarChar(100)
+  avatarUrl    String?   @db.Text
+  locale       String    @default("fr-FR") @db.VarChar(10)
+  timezone     String    @default("UTC") @db.VarChar(64)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime? @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt    DateTime? @db.Timestamptz(6)
+
+  categories     Category[]
+  ideas          Idea[]
+  projects       Project[]
+  tasks          Task[]
+  subTasks       SubTask[]
+  goals          Goal[]
+  notes          Note[]
+  attachments    Attachment[]
+  resources      Resource[]
+  tags           Tag[]
+  reminders      Reminder[]
+  activities     Activity[]
+  syncOperations SyncOperation[]
+  calendarEvents CalendarEvent[]
+  sessions       Session[]
+}
+
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  refreshTokenHash String    @unique @db.VarChar(64)
+  userAgent        String?   @db.Text
+  ipAddress        String?   @db.VarChar(45)
+  expiresAt        DateTime  @db.Timestamptz(6)
+  lastUsedAt       DateTime? @db.Timestamptz(6)
+  revokedAt        DateTime? @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Category {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  name      String    @db.VarChar(100)
+  color     String?   @db.VarChar(20)
+  icon      String?   @db.VarChar(50)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ideas          Idea[]
+  projects       Project[]
+  goals          Goal[]
+  notes          Note[]
+  resources      Resource[]
+  calendarEvents CalendarEvent[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Idea {
+  id                  String      @id @default(uuid()) @db.Uuid
+  userId              String      @db.Uuid
+  categoryId          String?     @db.Uuid
+  title               String      @db.VarChar(200)
+  description         String?     @db.Text
+  notes               String?     @db.Text
+  priority            Priority    @default(MEDIUM)
+  status              IdeaStatus  @default(NEW)
+  statusBeforeArchive IdeaStatus?
+  version             Int         @default(1)
+  createdAt           DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @db.Timestamptz(6)
+  archivedAt          DateTime?   @db.Timestamptz(6)
+  deletedAt           DateTime?   @db.Timestamptz(6)
+
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category           Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  transformedProject Project?
+  tags               IdeaTag[]
+
+  @@index([userId, status])
+  @@index([userId, categoryId])
+  @@index([userId, title])
+  @@index([userId, createdAt])
+}
+
+model Project {
+  id                  String         @id @default(uuid()) @db.Uuid
+  userId              String         @db.Uuid
+  originIdeaId        String?        @unique @db.Uuid
+  categoryId          String?        @db.Uuid
+  name                String         @db.VarChar(200)
+  description         String?        @db.Text
+  objective           String?        @db.Text
+  coverImageUrl       String?        @db.Text
+  priority            Priority       @default(MEDIUM)
+  status              ProjectStatus  @default(IDEA)
+  statusBeforeArchive ProjectStatus?
+  startDate           DateTime?      @db.Date
+  deadline            DateTime?      @db.Date
+  budget              Decimal?       @db.Decimal(14, 2)
+  technologies        String[]       @default([])
+  version             Int            @default(1)
+  createdAt           DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime       @updatedAt @db.Timestamptz(6)
+  archivedAt          DateTime?      @db.Timestamptz(6)
+  deletedAt           DateTime?      @db.Timestamptz(6)
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  originIdea     Idea?           @relation(fields: [originIdeaId], references: [id], onDelete: SetNull)
+  category       Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tasks          Task[]
+  goals          GoalProject[]
+  notes          Note[]
+  resources      Resource[]
+  tags           ProjectTag[]
+  reminders      Reminder[]
+  calendarEvents CalendarEvent[]
+
+  @@index([userId, status])
+  @@index([userId, categoryId])
+  @@index([userId, name])
+  @@index([userId, deadline])
+}
+
+model Task {
+  id               String     @id @default(uuid()) @db.Uuid
+  userId           String     @db.Uuid
+  projectId        String?    @db.Uuid
+  title            String     @db.VarChar(200)
+  description      String?    @db.Text
+  priority         Priority   @default(MEDIUM)
+  status           TaskStatus @default(TODO)
+  startDate        DateTime?  @db.Timestamptz(6)
+  dueDate          DateTime?  @db.Timestamptz(6)
+  completedAt      DateTime?  @db.Timestamptz(6)
+  estimatedMinutes Int?
+  actualMinutes    Int?
+  position         Int        @default(0)
+  version          Int        @default(1)
+  createdAt        DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime   @updatedAt @db.Timestamptz(6)
+  deletedAt        DateTime?  @db.Timestamptz(6)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  subTasks  SubTask[]
+  tags      TaskTag[]
+  reminders Reminder[]
+
+  @@index([userId, status])
+  @@index([userId, projectId])
+  @@index([userId, title])
+  @@index([userId, dueDate])
+}
+
+model SubTask {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  taskId      String    @db.Uuid
+  title       String    @db.VarChar(200)
+  isCompleted Boolean   @default(false)
+  completedAt DateTime? @db.Timestamptz(6)
+  position    Int       @default(0)
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([userId, taskId])
+}
+
+model Goal {
+  id                  String      @id @default(uuid()) @db.Uuid
+  userId              String      @db.Uuid
+  categoryId          String?     @db.Uuid
+  title               String      @db.VarChar(200)
+  description         String?     @db.Text
+  startDate           DateTime?   @db.Date
+  targetDate          DateTime?   @db.Date
+  priority            Priority    @default(MEDIUM)
+  status              GoalStatus  @default(NOT_STARTED)
+  statusBeforeArchive GoalStatus?
+  progress            Int         @default(0)
+  version             Int         @default(1)
+  createdAt           DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @db.Timestamptz(6)
+  archivedAt          DateTime?   @db.Timestamptz(6)
+  deletedAt           DateTime?   @db.Timestamptz(6)
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  projects GoalProject[]
+
+  @@index([userId, status])
+  @@index([userId, categoryId])
+  @@index([userId, title])
+  @@index([userId, targetDate])
+}
+
+model GoalProject {
+  goalId    String   @db.Uuid
+  projectId String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  goal    Goal    @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([goalId, projectId])
+  @@index([projectId])
+}
+
+model Note {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  projectId  String?   @db.Uuid
+  categoryId String?   @db.Uuid
+  title      String    @db.VarChar(200)
+  content    String    @db.Text
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(6)
+  archivedAt DateTime? @db.Timestamptz(6)
+  deletedAt  DateTime? @db.Timestamptz(6)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  category    Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags        NoteTag[]
+  attachments Attachment[]
+
+  @@index([userId, projectId])
+  @@index([userId, categoryId])
+  @@index([userId, title])
+  @@index([userId, updatedAt])
+}
+
+model Attachment {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  noteId         String?   @db.Uuid
+  resourceId     String?   @db.Uuid
+  fileName       String    @db.VarChar(255)
+  originalName   String    @db.VarChar(255)
+  mimeType       String    @db.VarChar(150)
+  sizeBytes      BigInt
+  storageKey     String    @unique @db.Text
+  checksumSha256 String?   @db.VarChar(64)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  deletedAt      DateTime? @db.Timestamptz(6)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  note     Note?     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  resource Resource? @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, noteId])
+  @@index([userId, resourceId])
+}
+
+model Resource {
+  id          String       @id @default(uuid()) @db.Uuid
+  userId      String       @db.Uuid
+  projectId   String?      @db.Uuid
+  categoryId  String?      @db.Uuid
+  type        ResourceType
+  title       String       @db.VarChar(200)
+  description String?      @db.Text
+  url         String?      @db.Text
+  metadata    Json?
+  version     Int          @default(1)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(6)
+  archivedAt  DateTime?    @db.Timestamptz(6)
+  deletedAt   DateTime?    @db.Timestamptz(6)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  category    Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  attachments Attachment[]
+
+  @@index([userId, projectId])
+  @@index([userId, categoryId])
+  @@index([userId, type])
+  @@index([userId, title])
+}
+
+model Tag {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  name      String    @db.VarChar(80)
+  color     String?   @db.VarChar(20)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ideas    IdeaTag[]
+  projects ProjectTag[]
+  tasks    TaskTag[]
+  notes    NoteTag[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model IdeaTag {
+  ideaId String @db.Uuid
+  tagId  String @db.Uuid
+
+  idea Idea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([ideaId, tagId])
+  @@index([tagId])
+}
+
+model ProjectTag {
+  projectId String @db.Uuid
+  tagId     String @db.Uuid
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, tagId])
+  @@index([tagId])
+}
+
+model TaskTag {
+  taskId String @db.Uuid
+  tagId  String @db.Uuid
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, tagId])
+  @@index([tagId])
+}
+
+model NoteTag {
+  noteId String @db.Uuid
+  tagId  String @db.Uuid
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([noteId, tagId])
+  @@index([tagId])
+}
+
+model CalendarEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  projectId   String?   @db.Uuid
+  categoryId  String?   @db.Uuid
+  title       String    @db.VarChar(200)
+  description String?   @db.Text
+  location    String?   @db.VarChar(255)
+  startAt     DateTime  @db.Timestamptz(6)
+  endAt       DateTime? @db.Timestamptz(6)
+  allDay      Boolean   @default(false)
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt   DateTime? @db.Timestamptz(6)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  category  Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  reminders Reminder[]
+
+  @@index([userId, startAt])
+  @@index([userId, projectId])
+  @@index([userId, categoryId])
+}
+
+model Reminder {
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String          @db.Uuid
+  taskId          String?         @db.Uuid
+  projectId       String?         @db.Uuid
+  calendarEventId String?         @db.Uuid
+  title           String          @db.VarChar(200)
+  remindAt        DateTime        @db.Timestamptz(6)
+  channel         ReminderChannel @default(IN_APP)
+  status          ReminderStatus  @default(PENDING)
+  sentAt          DateTime?       @db.Timestamptz(6)
+  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task          Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  project       Project?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  calendarEvent CalendarEvent? @relation(fields: [calendarEventId], references: [id], onDelete: Cascade)
+
+  @@index([userId, remindAt])
+  @@index([userId, status])
+}
+
+model Activity {
+  id         String     @id @default(uuid()) @db.Uuid
+  userId     String     @db.Uuid
+  entityType EntityType
+  entityId   String     @db.Uuid
+  action     String     @db.VarChar(100)
+  metadata   Json?
+  createdAt  DateTime   @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, entityType, entityId])
+}
+
+model SyncOperation {
+  id                String              @id @default(uuid()) @db.Uuid
+  userId            String              @db.Uuid
+  clientId          String              @db.VarChar(100)
+  clientOperationId String              @db.VarChar(100)
+  entityType        EntityType
+  entityId          String              @db.Uuid
+  operation         SyncOperationType
+  payload           Json
+  baseVersion       Int?
+  serverVersion     Int?
+  clientUpdatedAt   DateTime            @db.Timestamptz(6)
+  status            SyncOperationStatus @default(PENDING)
+  conflictPayload   Json?
+  error             String?             @db.Text
+  processedAt       DateTime?           @db.Timestamptz(6)
+  createdAt         DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientId, clientOperationId])
+  @@index([userId, status, createdAt])
+  @@index([userId, entityType, entityId])
+}

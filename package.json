@@ -1,0 +1,33 @@
+{
+  "name": "brain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BRAIN — Your Personal Project Manager",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @brain/shared build && pnpm --parallel --filter @brain/web --filter @brain/api dev",
+    "build": "pnpm --recursive --if-present build",
+    "lint": "pnpm --recursive --if-present lint",
+    "test": "pnpm --recursive --if-present test",
+    "typecheck": "pnpm --recursive --if-present typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prisma:generate": "pnpm --filter @brain/api prisma:generate",
+    "prisma:validate": "pnpm --filter @brain/api prisma:validate",
+    "prisma:migrate": "pnpm --filter @brain/api prisma:migrate",
+    "prisma:migrate:deploy": "pnpm --filter @brain/api prisma:migrate:deploy",
+    "prisma:studio": "pnpm --filter @brain/api prisma:studio",
+    "prisma:seed": "pnpm --filter @brain/api prisma:seed",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:prod": "docker compose -f docker-compose.prod.yml up -d --build"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "typescript": "^6.0.2"
+  }
+}
