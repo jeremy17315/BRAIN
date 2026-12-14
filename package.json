@@ -29,5 +29,10 @@
   "devDependencies": {
     "prettier": "^3.6.2",
     "typescript": "^6.0.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@embedded-postgres/linux-x64"
+    ]
   }
 }
