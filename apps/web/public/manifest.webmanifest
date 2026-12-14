@@ -1,0 +1,19 @@
+{
+  "name": "BRAIN — Your Personal Project Manager",
+  "short_name": "BRAIN",
+  "description": "Centralisez vos idées, projets, tâches et objectifs avec BRAIN.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#111c3d",
+  "orientation": "portrait-primary",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
