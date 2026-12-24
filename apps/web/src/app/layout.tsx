@@ -1,19 +1,21 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { Geist, Geist_Mono } from 'next/font/google';
 import { SwRegistration } from '@/components/pwa/sw-registration';
 import { OfflineBanner } from '@/components/pwa/offline-banner';
 import './globals.css';
 
-const geistSans = Geist({
-  variable: '--font-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-});
+/**
+ * Note: `next/font/google` (Geist) cannot be downloaded in offline
+ * environments, which fails the production build. The app uses native
+ * system font stacks through the same CSS variables (--font-sans /
+ * --font-geist-mono) so the design stays intact.
+ */
+const systemFontsStyle = `
+  :root {
+    --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --font-geist-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+  }
+`;
 
 export const metadata: Metadata = {
   title: 'BRAIN — Your Personal Project Manager',
@@ -39,8 +41,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="fr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="fr" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
+        <style dangerouslySetInnerHTML={{ __html: systemFontsStyle }} />
         <SwRegistration />
         <OfflineBanner />
         {children}
