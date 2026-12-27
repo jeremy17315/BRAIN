@@ -7,9 +7,12 @@
  *
  * The version below is bumped whenever the precached assets change; the old
  * cache entries are deleted on activate so stale payloads never survive.
+ *
+ * Cached documents hold private data: the login page deletes every
+ * `brain-documents-*` cache (src/lib/offline-cache.ts). Keep that prefix.
  */
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const STATIC_CACHE = `brain-static-${VERSION}`;
 const DOCUMENT_CACHE = `brain-documents-${VERSION}`;
 

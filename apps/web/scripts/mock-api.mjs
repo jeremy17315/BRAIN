@@ -450,7 +450,6 @@ const resolveProject = (id) => {
   const p = id ? find(db.projects, id) : null;
   return p ? { id: p.id, name: p.name } : null;
 };
-const resolveProjectFull = (id) => (id ? find(db.projects, id) : null);
 const mapTags = (tags) =>
   Array.isArray(tags)
     ? tags

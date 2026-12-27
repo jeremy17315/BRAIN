@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MemorySyncStorage } from './store';
-import { buildOutboxEntry, enqueueOutboxEntry } from './outbox';
+import { enqueueOutboxEntry } from './outbox';
 import { flushOutbox } from './flush';
 
 function okResponse(body: Record<string, unknown> = {}): Response {

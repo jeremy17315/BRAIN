@@ -19,6 +19,10 @@ détection explicite des conflits de version.
 - `/api/*` : **jamais mis en cache** (toujours réseau).
 - Version du cache contenue dans `VERSION` ; les entrées périmées sont
   purgées à l'activation.
+- Les documents en cache contiennent des données privées : la page de
+  connexion supprime tous les caches `brain-documents-*`
+  (`src/lib/offline-cache.ts`), donc après une déconnexion ou une session
+  expirée.
 
 ### Manifest (`apps/web/public/manifest.webmanifest`)
 
@@ -50,6 +54,9 @@ Les rejeux hors ligne passent par des appels **same-origin** vers
 `If-Match`/`Idempotency-Key` à l'API), plutôt qu'un appel direct depuis le
 navigateur vers le port de l'API (CORS, erreurs de cookies).
 
+Seules les ressources synchronisables sont relayées ; tout autre chemin répond
+`404`. `/auth/*` ne doit jamais être ajouté : sa réponse contient les tokens.
+
 ### Détection de conflits de version (API)
 
 La mock API valide `If-Match` / `expectedVersion` contre la version stockée
@@ -57,9 +64,9 @@ et répond `409` avec `{ serverVersion, expectedVersion }`. Le schéma (`version
 
 ### Comportement utilisateur
 
-- `OfflineBanner` (client) affiche la connexion hors ligne, le nombre
-  d'entrées en attente et le nombre de conflits ; rejoue automatiquement
-  sur l'événement `online`.
+- `OfflineBanner` (client) prévient que les modifications faites hors ligne
+  ne sont pas enregistrées, affiche le nombre d'entrées en attente et le
+  nombre de conflits ; rejoue automatiquement sur l'événement `online`.
 - `SwRegistration` (client) enregistre le service worker au montage.
 
 ## Comment tester
@@ -75,7 +82,11 @@ et répond `409` avec `{ serverVersion, expectedVersion }`. Le schéma (`version
 
 - L'outbox est **appliqué par le client** — les Server Actions
   existantes ne passent pas encore par la couche sync (intégration
-  progressive par ressource ; l'infrastructure est prête).
+  progressive par ressource ; l'infrastructure est prête). Une action faite
+  hors ligne échoue donc et n'est pas rejouée.
+- L'API réelle ignore encore `Idempotency-Key` et `If-Match` : seule la mock
+  API détecte les conflits. À implémenter avant de brancher l'outbox, sinon
+  un rejeu peut créer un doublon.
 - Les conflits sont visibles dans la bannière ; une résolution manuelle
   dédiée (UI de conflit) n'est pas encore livrée.
 - Dupliquer/transformer/supprimer via l'outbox partagent les invariants

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { FormEvent } from 'react';
 import { AlertCircle, LogIn } from 'lucide-react';
@@ -8,11 +8,20 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { clearDocumentCaches } from '@/lib/offline-cache';
 
 export function LoginForm() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Déconnexion et session expirée mènent toutes deux ici : aucune page privée
+  // du compte précédent ne doit rester lisible hors ligne.
+  useEffect(() => {
+    clearDocumentCaches().catch((cause: unknown) => {
+      console.error('Les pages hors ligne n’ont pas pu être supprimées.', cause);
+    });
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
