@@ -1,0 +1,65 @@
+import { authenticatedApi } from '@/lib/auth';
+
+/**
+ * Proxy same-origin vers l'API BRAIN (BFF minimale).
+ *
+ * Sert les mutations rejouées par la file d'attente hors ligne
+ * (`src/lib/sync/flush.ts`) : le navigateur appelle /api/v1/** sans connaître
+ * l'URL de l'API. L'authentification reste celle de la session Next
+ * (cookies brain_access / brain_refresh) — le navigateur n'envoie pas de
+ * token, l'API valide les cookies comme pour les server components.
+ */
+
+type RouteContext = { params: Promise<{ path: string[] }> };
+
+function joinPath(segments: string[]): string {
+  return segments.map(encodeURIComponent).join('/');
+}
+
+async function proxy(request: Request, context: RouteContext): Promise<Response> {
+  const { path } = await context.params;
+  const search = new URL(request.url).search;
+  try {
+    const upstream = await authenticatedApi(`/${joinPath(path)}${search}`, {
+      method: request.method,
+      headers: Object.fromEntries(
+        [...request.headers.entries()].filter(([name]) =>
+          ['content-type', 'if-match', 'idempotency-key'].includes(name.toLowerCase()),
+        ),
+      ),
+      body:
+        request.method === 'POST' ||
+        request.method === 'PATCH' ||
+        request.method === 'PUT' ||
+        request.method === 'DELETE'
+          ? await request.text()
+          : undefined,
+      signal: AbortSignal.timeout(15_000),
+    });
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: { 'Content-Type': upstream.headers.get('Content-Type') ?? 'application/json' },
+    });
+  } catch {
+    return Response.json(
+      { message: 'API indisponible. Réessayez plus tard.' },
+      { status: 503 },
+    );
+  }
+}
+
+export async function GET(request: Request, context: RouteContext): Promise<Response> {
+  return proxy(request, context);
+}
+export async function POST(request: Request, context: RouteContext): Promise<Response> {
+  return proxy(request, context);
+}
+export async function PATCH(request: Request, context: RouteContext): Promise<Response> {
+  return proxy(request, context);
+}
+export async function PUT(request: Request, context: RouteContext): Promise<Response> {
+  return proxy(request, context);
+}
+export async function DELETE(request: Request, context: RouteContext): Promise<Response> {
+  return proxy(request, context);
+}

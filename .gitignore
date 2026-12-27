@@ -20,6 +20,9 @@ coverage/
 uploads/
 backups/
 
+# Données du Postgres embarqué (données locales, régénérées au démarrage)
+apps/api/.pg-embedded/
+
 # Expo / React Native
 .expo/
 apps/mobile/*.jks
