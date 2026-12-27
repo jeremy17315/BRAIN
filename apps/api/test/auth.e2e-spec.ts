@@ -120,6 +120,10 @@ describe('Auth et Users (e2e)', () => {
         expect.stringContaining('brain_refresh='),
       ]),
     );
+    // Le proxy Next.js doit recevoir le refresh token sur toutes les pages.
+    expect(
+      setCookies.find((cookie) => cookie.startsWith('brain_refresh=')),
+    ).toMatch(/; Path=\/(;|$)/);
     expect(setCookies.join(';')).toContain('HttpOnly');
     expect(setCookies.join(';')).not.toContain('Secure;');
     expect(prisma.session.create).toHaveBeenCalledWith({

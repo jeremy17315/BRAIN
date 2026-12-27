@@ -20,8 +20,68 @@ function isExpired(token: string): boolean {
   }
 }
 
+interface RefreshedSession {
+  accessToken: string;
+  refreshToken: string;
+  setCookies: string[];
+}
+
+// Le refresh token est à usage unique : sans partage, deux requêtes simultanées
+// (onglets, préchargements) se le disputent et la perdante déconnecte l'utilisateur.
+// Mémoire locale au processus : suffisant pour l'unique serveur Next.js auto-hébergé.
+const REFRESH_SHARE_MS = 10_000;
+const sharedRefreshes = new Map<string, Promise<RefreshedSession | null>>();
+
+/** Renvoie `null` si l'API refuse la session, et lève une erreur si elle est indisponible. */
+async function requestRefresh(refreshToken: string): Promise<RefreshedSession | null> {
+  const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+    method: 'POST',
+    headers: {
+      Cookie: `${AUTH_REFRESH_COOKIE}=${refreshToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: '{}',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(5000),
+  });
+  if (response.status === 401) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`Renouvellement de session impossible (${response.status}).`);
+  }
+  const auth = (await response.json()) as AuthResponse;
+  return {
+    accessToken: auth.accessToken,
+    refreshToken: auth.refreshToken,
+    setCookies: response.headers.getSetCookie(),
+  };
+}
+
+function refreshSession(refreshToken: string): Promise<RefreshedSession | null> {
+  const shared = sharedRefreshes.get(refreshToken);
+  if (shared) {
+    return shared;
+  }
+  const pending = requestRefresh(refreshToken);
+  sharedRefreshes.set(refreshToken, pending);
+  const forget = () => sharedRefreshes.delete(refreshToken);
+  pending.then((session) => {
+    if (session) {
+      setTimeout(forget, REFRESH_SHARE_MS);
+    } else {
+      forget();
+    }
+  }, forget);
+  return pending;
+}
+
 function loginRedirect(request: NextRequest): NextResponse {
-  const response = NextResponse.redirect(new URL('/login', request.url));
+  return NextResponse.redirect(new URL('/login', request.url));
+}
+
+function endSession(request: NextRequest): NextResponse {
+  const response = loginRedirect(request);
   response.cookies.set({ name: AUTH_ACCESS_COOKIE, value: '', path: '/', maxAge: 0 });
   response.cookies.set({
     name: AUTH_REFRESH_COOKIE,
@@ -40,42 +100,33 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   const refreshToken = request.cookies.get(AUTH_REFRESH_COOKIE)?.value;
   if (!refreshToken) {
-    return loginRedirect(request);
+    return endSession(request);
   }
 
   try {
-    const apiResponse = await fetch(`${API_BASE_URL}/auth/refresh`, {
-      method: 'POST',
-      headers: {
-        Cookie: `${AUTH_REFRESH_COOKIE}=${refreshToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: '{}',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!apiResponse.ok) {
-      return loginRedirect(request);
+    const session = await refreshSession(refreshToken);
+    if (!session) {
+      return endSession(request);
     }
 
-    const auth = (await apiResponse.json()) as AuthResponse;
     const requestHeaders = new Headers(request.headers);
     const requestCookies = new Map(
       request.cookies.getAll().map((cookie) => [cookie.name, cookie.value]),
     );
-    requestCookies.set(AUTH_ACCESS_COOKIE, auth.accessToken);
-    requestCookies.set(AUTH_REFRESH_COOKIE, auth.refreshToken);
+    requestCookies.set(AUTH_ACCESS_COOKIE, session.accessToken);
+    requestCookies.set(AUTH_REFRESH_COOKIE, session.refreshToken);
     requestHeaders.set(
       'Cookie',
       Array.from(requestCookies, ([name, value]) => `${name}=${value}`).join('; '),
     );
 
     const response = NextResponse.next({ request: { headers: requestHeaders } });
-    for (const cookie of apiResponse.headers.getSetCookie()) {
+    for (const cookie of session.setCookies) {
       response.headers.append('Set-Cookie', cookie);
     }
     return response;
   } catch {
+    // API indisponible : les cookies sont conservés, la session reste valable à son retour.
     return loginRedirect(request);
   }
 }
@@ -96,5 +147,6 @@ export const config = {
     '/reminders/:path*',
     '/search/:path*',
     '/activities/:path*',
+    '/api/attachments/:id/download',
   ],
 };

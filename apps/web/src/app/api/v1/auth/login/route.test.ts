@@ -37,7 +37,7 @@ describe('route Web de connexion', () => {
   it('transmet les cookies mais retire les tokens de la réponse JSON', async () => {
     const headers = new Headers({ 'Content-Type': 'application/json' });
     headers.append('Set-Cookie', 'brain_access=access-secret; Path=/; HttpOnly');
-    headers.append('Set-Cookie', 'brain_refresh=refresh-secret; Path=/api/v1/auth; HttpOnly');
+    headers.append('Set-Cookie', 'brain_refresh=refresh-secret; Path=/; HttpOnly');
     const fetchMock = vi
       .fn()
       .mockResolvedValue(new Response(JSON.stringify(auth), { status: 200, headers }));

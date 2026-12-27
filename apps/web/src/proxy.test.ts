@@ -29,7 +29,7 @@ function refreshResponse(): Response {
   };
   const headers = new Headers({ 'Content-Type': 'application/json' });
   headers.append('Set-Cookie', 'brain_access=new-access; Path=/; HttpOnly');
-  headers.append('Set-Cookie', 'brain_refresh=new-refresh; Path=/api/v1/auth; HttpOnly');
+  headers.append('Set-Cookie', 'brain_refresh=new-refresh; Path=/; HttpOnly');
   return new Response(JSON.stringify(body), { status: 200, headers });
 }
 
@@ -96,5 +96,37 @@ describe('proxy authentification', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('set-cookie')).toContain('brain_refresh=;');
+  });
+
+  it('partage un seul renouvellement entre requêtes simultanées', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(refreshResponse()));
+    vi.stubGlobal('fetch', fetchMock);
+    const open = (path: string) =>
+      proxy(
+        new NextRequest(`http://localhost:3000${path}`, {
+          headers: { cookie: 'brain_refresh=shared-refresh' },
+        }),
+      );
+
+    const simultaneous = await Promise.all([open('/dashboard'), open('/tasks')]);
+    const late = await open('/notes');
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    for (const response of [...simultaneous, late]) {
+      expect(response.status).toBe(200);
+      expect(response.headers.get('set-cookie')).toContain('brain_refresh=new-refresh');
+    }
+  });
+
+  it('conserve les cookies lorsque l’API est indisponible', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
+    const request = new NextRequest('http://localhost:3000/dashboard', {
+      headers: { cookie: 'brain_refresh=still-valid' },
+    });
+
+    const response = await proxy(request);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('set-cookie')).toBeNull();
   });
 });

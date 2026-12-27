@@ -48,10 +48,12 @@ Toutes les autres routes sont protégées par défaut. Seuls les endpoints techn
 
 ## 4. Cookies Web
 
-| Cookie          | Contenu       | Portée         |
-| --------------- | ------------- | -------------- |
-| `brain_access`  | Access token  | `/`            |
-| `brain_refresh` | Refresh token | `/api/v1/auth` |
+| Cookie          | Contenu       | Portée |
+| --------------- | ------------- | ------ |
+| `brain_access`  | Access token  | `/`    |
+| `brain_refresh` | Refresh token | `/`    |
+
+Le cookie de refresh couvre tout le site : le proxy Next.js en a besoin sur chaque page pour renouveler la session, et la déconnexion pour la révoquer.
 
 Les deux cookies sont `HttpOnly` et `SameSite=Lax`. `COOKIE_SECURE=true` est requis derrière HTTPS en production. `COOKIE_DOMAIN` reste vide pour une installation locale.
 
@@ -59,12 +61,14 @@ La route Next.js `POST /api/v1/auth/login` transmet les cookies de l’API mais 
 
 ## 5. Renouvellement côté Next.js
 
-Le fichier `apps/web/src/proxy.ts` couvre `/dashboard` et `/profile` :
+Le fichier `apps/web/src/proxy.ts` couvre toutes les pages protégées et le téléchargement des pièces jointes :
 
 1. un access token non expiré poursuit normalement ;
 2. un access token expiré déclenche `/auth/refresh` avec le cookie de refresh ;
 3. les nouveaux cookies sont transmis au navigateur et à la requête serveur courante ;
-4. un refresh refusé efface les cookies et redirige vers `/login`.
+4. un refresh refusé efface les cookies et redirige vers `/login` ;
+5. les requêtes simultanées partagent un même refresh pendant 10 secondes, en mémoire du serveur Next.js (à revoir en cas de déploiement sur plusieurs instances) ;
+6. si l’API est indisponible, la redirection conserve les cookies.
 
 Le décodage de l’expiration dans le proxy ne constitue pas une vérification de sécurité. Le layout protégé appelle systématiquement `/users/me` ; NestJS vérifie la signature, l’expiration, la session et l’utilisateur.
 

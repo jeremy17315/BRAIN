@@ -1,7 +1,8 @@
 export const API_SERVICE_NAME = 'brain-api' as const;
 export const AUTH_ACCESS_COOKIE = 'brain_access' as const;
 export const AUTH_REFRESH_COOKIE = 'brain_refresh' as const;
-export const AUTH_REFRESH_COOKIE_PATH = '/api/v1/auth' as const;
+// Le proxy Next.js lit ce cookie sur les pages : un chemin plus restreint l'en priverait.
+export const AUTH_REFRESH_COOKIE_PATH = '/' as const;
 
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 export type IdeaStatus = 'NEW' | 'TO_STUDY' | 'PLANNED' | 'TRANSFORMED' | 'ABANDONED' | 'ARCHIVED';

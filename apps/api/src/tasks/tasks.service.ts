@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import type { Paginated, SubTask, Task } from '@brain/shared';
 import { Prisma } from '@prisma/client';
-import { assertCoherentDates } from '../common/validation/dates.js';
+import {
+  assertCoherentDates,
+  toDateUpdate,
+} from '../common/validation/dates.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ActivitiesService } from '../activities/activities.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
@@ -167,6 +170,8 @@ export class TasksService {
         where: { id },
         data: {
           ...scalar,
+          startDate: toDateUpdate(dto.startDate),
+          dueDate: toDateUpdate(dto.dueDate),
           ...(dto.status === undefined
             ? {}
             : {

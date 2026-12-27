@@ -108,6 +108,16 @@ describe('TasksService', () => {
     });
   });
 
+  it('accepte une échéance modifiée sans heure', async () => {
+    prisma.task.findFirst.mockResolvedValue(task);
+
+    await service.update('owner-id', task.id, { dueDate: '2027-01-15' });
+
+    expect(prisma.task.update.mock.calls[0]?.[0].data.dueDate).toEqual(
+      new Date('2027-01-15T00:00:00.000Z'),
+    );
+  });
+
   it('refuse une sous-tâche sur une tâche inaccessible', async () => {
     prisma.task.findFirst.mockResolvedValue(null);
 

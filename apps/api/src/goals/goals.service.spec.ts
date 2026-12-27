@@ -59,6 +59,27 @@ describe('GoalsService', () => {
     });
   });
 
+  it('convertit la date cible modifiée', async () => {
+    prisma.goal.findFirst.mockResolvedValue({
+      id: 'goal-id',
+      title: 'Objectif',
+      category: null,
+      startDate: null,
+      targetDate: null,
+      status: 'NOT_STARTED',
+      projects: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      archivedAt: null,
+    });
+
+    await service.update('owner-id', 'goal-id', { targetDate: '2027-01-15' });
+
+    expect(prisma.goal.update.mock.calls[0]?.[0].data.targetDate).toEqual(
+      new Date('2027-01-15T00:00:00.000Z'),
+    );
+  });
+
   it('refuse de changer le statut d’un objectif archivé sans restauration', async () => {
     prisma.goal.findFirst.mockResolvedValue({
       id: 'goal-id',

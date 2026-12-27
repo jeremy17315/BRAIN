@@ -8,7 +8,10 @@ import type { Paginated, Project } from '@brain/shared';
 import { Prisma } from '@prisma/client';
 import { CategoriesService } from '../categories/categories.service.js';
 import { ActivitiesService } from '../activities/activities.service.js';
-import { assertCoherentDates } from '../common/validation/dates.js';
+import {
+  assertCoherentDates,
+  toDateUpdate,
+} from '../common/validation/dates.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TagsService } from '../tags/tags.service.js';
 import type {
@@ -196,7 +199,12 @@ export class ProjectsService {
     await this.prisma.$transaction(async (transaction) => {
       await transaction.project.update({
         where: { id },
-        data: { ...scalar, version: { increment: 1 } },
+        data: {
+          ...scalar,
+          startDate: toDateUpdate(dto.startDate),
+          deadline: toDateUpdate(dto.deadline),
+          version: { increment: 1 },
+        },
       });
       if (tagNames !== undefined) {
         const tagIds = await this.tags.resolve(userId, tagNames, transaction);

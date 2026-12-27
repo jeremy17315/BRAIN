@@ -8,7 +8,10 @@ import type { Goal, Paginated } from '@brain/shared';
 import { Prisma } from '@prisma/client';
 import { CategoriesService } from '../categories/categories.service.js';
 import { ActivitiesService } from '../activities/activities.service.js';
-import { assertCoherentDates } from '../common/validation/dates.js';
+import {
+  assertCoherentDates,
+  toDateUpdate,
+} from '../common/validation/dates.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import type {
@@ -151,7 +154,12 @@ export class GoalsService {
     await this.prisma.$transaction(async (transaction) => {
       await transaction.goal.update({
         where: { id },
-        data: { ...scalar, version: { increment: 1 } },
+        data: {
+          ...scalar,
+          startDate: toDateUpdate(dto.startDate),
+          targetDate: toDateUpdate(dto.targetDate),
+          version: { increment: 1 },
+        },
       });
       if (projectIds !== undefined) {
         await transaction.goalProject.deleteMany({ where: { goalId: id } });

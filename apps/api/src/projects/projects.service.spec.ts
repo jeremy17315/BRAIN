@@ -93,6 +93,20 @@ describe('ProjectsService', () => {
     expect(result.taskTotal).toBe(0);
   });
 
+  it('convertit les dates modifiées, efface les nulles et ignore les absentes', async () => {
+    prisma.project.findFirst.mockResolvedValue(project);
+
+    await service.update('owner-id', project.id, { deadline: '2027-01-15' });
+    await service.update('owner-id', project.id, { deadline: null });
+
+    const [changed, cleared] = prisma.project.update.mock.calls.map(
+      ([args]) => args.data,
+    );
+    expect(changed.deadline).toEqual(new Date('2027-01-15T00:00:00.000Z'));
+    expect(changed.startDate).toBeUndefined();
+    expect(cleared.deadline).toBeNull();
+  });
+
   it('duplique les informations et tags sans détourner l’idée d’origine', async () => {
     prisma.project.findFirst
       .mockResolvedValueOnce({ ...project, tags: [{ tagId: 'tag-1' }] })
