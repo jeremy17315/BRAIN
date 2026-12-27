@@ -1,13 +1,17 @@
 import 'server-only';
 import { cache } from 'react';
-import { cookies } from 'next/headers';
+import { cookies, headers as incomingHeaders } from 'next/headers';
 import type { UserProfile } from '@brain/shared';
 import { API_BASE_URL } from './api-base';
+import { clientIpHeaders } from './client-ip';
 
 export async function authenticatedApi(path: string, init: RequestInit = {}): Promise<Response> {
   const cookieStore = await cookies();
   const headers = new Headers(init.headers);
   headers.set('Cookie', cookieStore.toString());
+  for (const [name, value] of Object.entries(clientIpHeaders(await incomingHeaders()))) {
+    headers.set(name, value);
+  }
   if (typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }

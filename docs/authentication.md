@@ -36,6 +36,8 @@ Hors Docker, les mêmes variables sont lues depuis `apps/api/.env` et la command
 
 Toutes les autres routes sont protégées par défaut. Seuls les endpoints techniques et les routes d’authentification nécessaires portent `@Public()`.
 
+Les limites sont comptées par visiteur, pas par compte : personne ne peut bloquer la connexion d’un autre en se trompant de mot de passe à sa place. Le serveur Next.js transmet l’adresse du visiteur dans `X-Forwarded-For` (`apps/web/src/lib/client-ip.ts`) ; tout nouvel appel de l’API fait au nom d’un visiteur doit la joindre. L’API ne croit cet en-tête que s’il vient du réseau privé (`apps/api/src/common/trusted-proxies.ts`).
+
 ## 3. Jetons et sessions
 
 - Mot de passe : **Argon2id**, jamais renvoyé par l’API.

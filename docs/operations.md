@@ -93,6 +93,8 @@ La production utilise un volume distinct de celui du développement. PostgreSQL 
 
 Pour une exposition distante, placer les services derrière un reverse proxy HTTPS, restreindre les ports publiés, adapter `CORS_ORIGINS` et externaliser les secrets. La migration reste une étape contrôlée et n’est pas exécutée automatiquement au démarrage.
 
+Les limites de connexion reposent sur l’adresse du visiteur. Le reverse proxy doit donc l’ajouter à `X-Forwarded-For` (Nginx : `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`) et joindre BRAIN par une adresse privée. Le port Web ne doit être accessible que par lui : un visiteur qui l’atteint directement peut écrire cet en-tête lui-même et contourner la limite.
+
 ## 4. Persistance
 
 Volumes utilisés :

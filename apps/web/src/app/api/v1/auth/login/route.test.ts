@@ -24,7 +24,7 @@ const auth: AuthResponse = {
 function loginRequest(body: string): Request {
   return new Request('http://localhost:3000/api/v1/auth/login', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.7' },
     body,
   });
 }
@@ -54,6 +54,8 @@ describe('route Web de connexion', () => {
     expect(JSON.stringify(body)).not.toContain('refresh-secret');
     expect(response.headers.get('set-cookie')).toContain('brain_access=access-secret');
     expect(response.headers.get('set-cookie')).toContain('brain_refresh=refresh-secret');
+    // L'API limite les essais par visiteur : elle doit connaître son adresse.
+    expect(fetchMock.mock.calls[0]?.[1].headers).toHaveProperty('X-Forwarded-For', '203.0.113.7');
   });
 
   it('refuse un JSON invalide sans appeler l’API', async () => {

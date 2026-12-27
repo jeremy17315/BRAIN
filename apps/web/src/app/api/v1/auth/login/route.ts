@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { AuthResponse } from '@brain/shared';
 import { API_BASE_URL } from '@/lib/api-base';
+import { clientIpHeaders } from '@/lib/client-ip';
 
 export async function POST(request: Request): Promise<NextResponse> {
   let credentials: unknown;
@@ -13,7 +14,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     const apiResponse = await fetch(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...clientIpHeaders(request.headers) },
       body: JSON.stringify(credentials),
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),

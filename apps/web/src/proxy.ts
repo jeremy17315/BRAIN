@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { AUTH_ACCESS_COOKIE, AUTH_REFRESH_COOKIE, AUTH_REFRESH_COOKIE_PATH } from '@brain/shared';
 import type { AuthResponse } from '@brain/shared';
 import { API_BASE_URL } from '@/lib/api-base';
+import { clientIpHeaders } from '@/lib/client-ip';
 
 function isExpired(token: string): boolean {
   try {
@@ -33,10 +34,14 @@ const REFRESH_SHARE_MS = 10_000;
 const sharedRefreshes = new Map<string, Promise<RefreshedSession | null>>();
 
 /** Renvoie `null` si l'API refuse la session, et lève une erreur si elle est indisponible. */
-async function requestRefresh(refreshToken: string): Promise<RefreshedSession | null> {
+async function requestRefresh(
+  refreshToken: string,
+  incoming: Headers,
+): Promise<RefreshedSession | null> {
   const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
     method: 'POST',
     headers: {
+      ...clientIpHeaders(incoming),
       Cookie: `${AUTH_REFRESH_COOKIE}=${refreshToken}`,
       'Content-Type': 'application/json',
     },
@@ -58,12 +63,12 @@ async function requestRefresh(refreshToken: string): Promise<RefreshedSession | 
   };
 }
 
-function refreshSession(refreshToken: string): Promise<RefreshedSession | null> {
+function refreshSession(refreshToken: string, incoming: Headers): Promise<RefreshedSession | null> {
   const shared = sharedRefreshes.get(refreshToken);
   if (shared) {
     return shared;
   }
-  const pending = requestRefresh(refreshToken);
+  const pending = requestRefresh(refreshToken, incoming);
   sharedRefreshes.set(refreshToken, pending);
   const forget = () => sharedRefreshes.delete(refreshToken);
   pending.then((session) => {
@@ -104,7 +109,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const session = await refreshSession(refreshToken);
+    const session = await refreshSession(refreshToken, request.headers);
     if (!session) {
       return endSession(request);
     }

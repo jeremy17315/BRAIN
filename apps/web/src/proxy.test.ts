@@ -64,14 +64,20 @@ describe('proxy authentification', () => {
     vi.stubGlobal('fetch', fetchMock);
     const expired = accessToken(Math.floor(Date.now() / 1000) - 60);
     const request = new NextRequest('http://localhost:3000/dashboard', {
-      headers: { cookie: `brain_access=${expired}; brain_refresh=old-refresh` },
+      headers: {
+        cookie: `brain_access=${expired}; brain_refresh=old-refresh`,
+        'x-forwarded-for': '203.0.113.7',
+      },
     });
 
     const response = await proxy(request);
 
     expect(fetchMock).toHaveBeenCalledWith(
       'http://localhost:3001/api/v1/auth/refresh',
-      expect.objectContaining({ method: 'POST' }),
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-Forwarded-For': '203.0.113.7' }),
+      }),
     );
     expect(response.headers.get('set-cookie')).toContain('brain_access=new-access');
     expect(response.headers.get('set-cookie')).toContain('brain_refresh=new-refresh');

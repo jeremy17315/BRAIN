@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { User } from '@prisma/client';
 import argon2 from 'argon2';
@@ -6,6 +7,7 @@ import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
+import { TRUSTED_PROXIES } from '../src/common/trusted-proxies.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 const PASSWORD = 'CurrentPassword123';
@@ -78,7 +80,10 @@ describe('Auth et Users (e2e)', () => {
       .useValue(prisma)
       .compile();
 
-    app = moduleFixture.createNestApplication();
+    const expressApp =
+      moduleFixture.createNestApplication<NestExpressApplication>();
+    expressApp.set('trust proxy', TRUSTED_PROXIES);
+    app = expressApp;
     app.use(cookieParser());
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(
@@ -173,6 +178,35 @@ describe('Auth et Users (e2e)', () => {
         expect(JSON.stringify(body)).not.toContain(PASSWORD);
       });
     expect(prisma.session.create).not.toHaveBeenCalled();
+  });
+
+  function attempt(forwardedFor: string, password: string) {
+    return request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-For', forwardedFor)
+      .send({ email: 'owner@example.com', password });
+  }
+
+  it('limite les essais par visiteur sans bloquer les autres', async () => {
+    for (let index = 0; index < 5; index += 1) {
+      await attempt('203.0.113.1', 'WrongPassword123').expect(401);
+    }
+    await attempt('203.0.113.1', PASSWORD).expect(429);
+
+    await attempt('203.0.113.2', PASSWORD).expect(200);
+    expect(prisma.session.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ ipAddress: '203.0.113.2' }),
+    });
+  });
+
+  it('ignore les adresses inventées avant celle ajoutée par le reverse proxy', async () => {
+    for (let index = 0; index < 5; index += 1) {
+      await attempt(
+        `198.51.100.${index}, 203.0.113.1`,
+        'WrongPassword123',
+      ).expect(401);
+    }
+    await attempt('198.51.100.99, 203.0.113.1', PASSWORD).expect(429);
   });
 
   it('effectue la rotation du refresh token et refuse son rejeu', async () => {
