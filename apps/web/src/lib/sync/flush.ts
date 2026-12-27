@@ -41,7 +41,13 @@ async function readServerVersion(response: Response): Promise<number | null> {
  * Never throws — the sync layer must not break the caller.
  */
 export async function flushOutbox(options: FlushOptions): Promise<SyncReplayResult[]> {
-  const { storage, apiUrl = DEFAULT_SYNC_API_URL, fetchFn = fetch, now = () => new Date().toISOString(), onConflict } = options;
+  const {
+    storage,
+    apiUrl = DEFAULT_SYNC_API_URL,
+    fetchFn = fetch,
+    now = () => new Date().toISOString(),
+    onConflict,
+  } = options;
   const pending = await storage.listOutbox();
   const results: SyncReplayResult[] = [];
 

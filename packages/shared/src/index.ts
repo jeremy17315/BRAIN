@@ -369,13 +369,7 @@ export type SyncResourceType =
 
 /** Ensemble des opérations pouvant passer par la file d'attente hors ligne. */
 export type SyncOperation =
-  | 'create'
-  | 'update'
-  | 'archive'
-  | 'restore'
-  | 'duplicate'
-  | 'transform'
-  | 'delete';
+  'create' | 'update' | 'archive' | 'restore' | 'duplicate' | 'transform' | 'delete';
 
 /**
  * Entrée de la file d'attente hors ligne.

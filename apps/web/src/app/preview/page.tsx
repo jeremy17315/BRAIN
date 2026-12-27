@@ -59,84 +59,379 @@ export const metadata = {
 // ---------------------------------------------------------------------------
 
 const categories: Record<string, Category> = {
-  dev: { id: 'c-dev', name: 'Développement informatique', color: '#2563EB', icon: 'code', createdAt: '2026-01-02', updatedAt: '2026-01-02' },
-  perso: { id: 'c-perso', name: 'Projets personnels', color: '#DB2777', icon: 'home', createdAt: '2026-01-02', updatedAt: '2026-01-02' },
-  pro: { id: 'c-pro', name: 'Projets professionnels', color: '#4F46E5', icon: 'building', createdAt: '2026-01-02', updatedAt: '2026-01-02' },
+  dev: {
+    id: 'c-dev',
+    name: 'Développement informatique',
+    color: '#2563EB',
+    icon: 'code',
+    createdAt: '2026-01-02',
+    updatedAt: '2026-01-02',
+  },
+  perso: {
+    id: 'c-perso',
+    name: 'Projets personnels',
+    color: '#DB2777',
+    icon: 'home',
+    createdAt: '2026-01-02',
+    updatedAt: '2026-01-02',
+  },
+  pro: {
+    id: 'c-pro',
+    name: 'Projets professionnels',
+    color: '#4F46E5',
+    icon: 'building',
+    createdAt: '2026-01-02',
+    updatedAt: '2026-01-02',
+  },
 };
 
 const tags: Record<string, Tag> = {
-  urgent: { id: 't-urgent', name: 'urgent', color: '#DC2626', createdAt: '2026-01-02', updatedAt: '2026-01-02' },
-  web: { id: 't-web', name: 'web', color: '#2563EB', createdAt: '2026-01-02', updatedAt: '2026-01-02' },
-  design: { id: 't-design', name: 'design', color: '#9333EA', createdAt: '2026-01-02', updatedAt: '2026-01-02' },
-  santé: { id: 't-sante', name: 'santé', color: '#059669', createdAt: '2026-01-02', updatedAt: '2026-01-02' },
+  urgent: {
+    id: 't-urgent',
+    name: 'urgent',
+    color: '#DC2626',
+    createdAt: '2026-01-02',
+    updatedAt: '2026-01-02',
+  },
+  web: {
+    id: 't-web',
+    name: 'web',
+    color: '#2563EB',
+    createdAt: '2026-01-02',
+    updatedAt: '2026-01-02',
+  },
+  design: {
+    id: 't-design',
+    name: 'design',
+    color: '#9333EA',
+    createdAt: '2026-01-02',
+    updatedAt: '2026-01-02',
+  },
+  santé: {
+    id: 't-sante',
+    name: 'santé',
+    color: '#059669',
+    createdAt: '2026-01-02',
+    updatedAt: '2026-01-02',
+  },
 };
 
 const ideas: Idea[] = [
   {
-    id: 'i1', title: 'Application de suivi d’habitudes', description: 'Une appli qui aide à ancrer de nouvelles routines avec des rappels bienveillants et des statistiques hebdomadaires.', notes: null, category: categories.dev, tags: [tags.web, tags.urgent], priority: 'HIGH', status: 'TO_STUDY', version: 1, transformedProject: null, createdAt: '2026-11-20T09:12:00Z', updatedAt: '2026-12-01T14:30:00Z', archivedAt: null,
+    id: 'i1',
+    title: 'Application de suivi d’habitudes',
+    description:
+      'Une appli qui aide à ancrer de nouvelles routines avec des rappels bienveillants et des statistiques hebdomadaires.',
+    notes: null,
+    category: categories.dev,
+    tags: [tags.web, tags.urgent],
+    priority: 'HIGH',
+    status: 'TO_STUDY',
+    version: 1,
+    transformedProject: null,
+    createdAt: '2026-11-20T09:12:00Z',
+    updatedAt: '2026-12-01T14:30:00Z',
+    archivedAt: null,
   },
   {
-    id: 'i2', title: 'Newsletter mensuelle sur la productivité', description: 'Partager une sélection d’outils et de méthodes une fois par mois.', notes: null, category: categories.perso, tags: [tags.design], priority: 'MEDIUM', status: 'PLANNED', version: 2, transformedProject: { id: 'p2', name: 'Newsletter BRAIN' }, createdAt: '2026-10-05T10:00:00Z', updatedAt: '2026-11-12T08:20:00Z', archivedAt: null,
+    id: 'i2',
+    title: 'Newsletter mensuelle sur la productivité',
+    description: 'Partager une sélection d’outils et de méthodes une fois par mois.',
+    notes: null,
+    category: categories.perso,
+    tags: [tags.design],
+    priority: 'MEDIUM',
+    status: 'PLANNED',
+    version: 2,
+    transformedProject: { id: 'p2', name: 'Newsletter BRAIN' },
+    createdAt: '2026-10-05T10:00:00Z',
+    updatedAt: '2026-11-12T08:20:00Z',
+    archivedAt: null,
   },
   {
-    id: 'i3', title: 'Table basse modulaire', description: null, notes: 'Étudier des matériaux recyclés.', category: categories.perso, tags: [], priority: 'LOW', status: 'NEW', version: 1, transformedProject: null, createdAt: '2026-12-08T18:45:00Z', updatedAt: '2026-12-08T18:45:00Z', archivedAt: null,
+    id: 'i3',
+    title: 'Table basse modulaire',
+    description: null,
+    notes: 'Étudier des matériaux recyclés.',
+    category: categories.perso,
+    tags: [],
+    priority: 'LOW',
+    status: 'NEW',
+    version: 1,
+    transformedProject: null,
+    createdAt: '2026-12-08T18:45:00Z',
+    updatedAt: '2026-12-08T18:45:00Z',
+    archivedAt: null,
   },
 ];
 
 const projects: Project[] = [
   {
-    id: 'p1', name: 'Refonte du tableau de bord BRAIN', description: 'Moderniser le dashboard avec de nouvelles visualisations et un chargement plus rapide.', objective: 'Réduire le temps de lecture des indicateurs clés.', coverImageUrl: null, category: categories.dev, tags: [tags.web, tags.design], priority: 'HIGH', status: 'IN_PROGRESS', startDate: '2026-11-01', deadline: '2027-02-15', budget: 8000, technologies: ['Next.js', 'NestJS', 'Prisma'], originIdea: null, progress: 62, taskTotal: 14, taskDone: 9, version: 3, createdAt: '2026-11-01T08:00:00Z', updatedAt: '2026-12-10T12:00:00Z', archivedAt: null,
+    id: 'p1',
+    name: 'Refonte du tableau de bord BRAIN',
+    description:
+      'Moderniser le dashboard avec de nouvelles visualisations et un chargement plus rapide.',
+    objective: 'Réduire le temps de lecture des indicateurs clés.',
+    coverImageUrl: null,
+    category: categories.dev,
+    tags: [tags.web, tags.design],
+    priority: 'HIGH',
+    status: 'IN_PROGRESS',
+    startDate: '2026-11-01',
+    deadline: '2027-02-15',
+    budget: 8000,
+    technologies: ['Next.js', 'NestJS', 'Prisma'],
+    originIdea: null,
+    progress: 62,
+    taskTotal: 14,
+    taskDone: 9,
+    version: 3,
+    createdAt: '2026-11-01T08:00:00Z',
+    updatedAt: '2026-12-10T12:00:00Z',
+    archivedAt: null,
   },
   {
-    id: 'p2', name: 'Newsletter BRAIN', description: 'Concevoir et publier la première édition de la newsletter mensuelle.', objective: '100 abonnés après 3 numéros.', coverImageUrl: null, category: categories.perso, tags: [tags.design], priority: 'MEDIUM', status: 'PLANNED', startDate: '2026-12-01', deadline: '2027-01-31', budget: null, technologies: ['Mailchimp'], originIdea: { id: 'i2', title: 'Newsletter mensuelle sur la productivité' }, progress: 20, taskTotal: 6, taskDone: 1, version: 1, createdAt: '2026-12-01T09:00:00Z', updatedAt: '2026-12-05T09:00:00Z', archivedAt: null,
+    id: 'p2',
+    name: 'Newsletter BRAIN',
+    description: 'Concevoir et publier la première édition de la newsletter mensuelle.',
+    objective: '100 abonnés après 3 numéros.',
+    coverImageUrl: null,
+    category: categories.perso,
+    tags: [tags.design],
+    priority: 'MEDIUM',
+    status: 'PLANNED',
+    startDate: '2026-12-01',
+    deadline: '2027-01-31',
+    budget: null,
+    technologies: ['Mailchimp'],
+    originIdea: { id: 'i2', title: 'Newsletter mensuelle sur la productivité' },
+    progress: 20,
+    taskTotal: 6,
+    taskDone: 1,
+    version: 1,
+    createdAt: '2026-12-01T09:00:00Z',
+    updatedAt: '2026-12-05T09:00:00Z',
+    archivedAt: null,
   },
   {
-    id: 'p3', name: 'Plan de reprise sportive', description: 'Programme progressif pour retrouver une activité physique régulière.', objective: '3 séances par semaine.', coverImageUrl: null, category: categories.perso, tags: [tags.santé], priority: 'LOW', status: 'ON_HOLD', startDate: '2026-09-01', deadline: null, budget: null, technologies: [], originIdea: null, progress: 40, taskTotal: 10, taskDone: 4, version: 2, createdAt: '2026-09-01T07:00:00Z', updatedAt: '2026-11-20T07:00:00Z', archivedAt: null,
+    id: 'p3',
+    name: 'Plan de reprise sportive',
+    description: 'Programme progressif pour retrouver une activité physique régulière.',
+    objective: '3 séances par semaine.',
+    coverImageUrl: null,
+    category: categories.perso,
+    tags: [tags.santé],
+    priority: 'LOW',
+    status: 'ON_HOLD',
+    startDate: '2026-09-01',
+    deadline: null,
+    budget: null,
+    technologies: [],
+    originIdea: null,
+    progress: 40,
+    taskTotal: 10,
+    taskDone: 4,
+    version: 2,
+    createdAt: '2026-09-01T07:00:00Z',
+    updatedAt: '2026-11-20T07:00:00Z',
+    archivedAt: null,
   },
 ];
 
 const tasks: Task[] = [
   {
-    id: 't1', title: 'Intégrer le graphique de statuts', description: 'Afficher la répartition des projets et des tâches par statut sur le dashboard.', project: { id: 'p1', name: 'Refonte du tableau de bord BRAIN' }, tags: [tags.web], subTasks: [], priority: 'HIGH', status: 'IN_PROGRESS', startDate: '2026-12-01', dueDate: '2026-12-20', completedAt: null, estimatedMinutes: 240, actualMinutes: 120, position: 1, progress: 55, version: 1, createdAt: '2026-12-01T09:00:00Z', updatedAt: '2026-12-12T09:00:00Z',
+    id: 't1',
+    title: 'Intégrer le graphique de statuts',
+    description: 'Afficher la répartition des projets et des tâches par statut sur le dashboard.',
+    project: { id: 'p1', name: 'Refonte du tableau de bord BRAIN' },
+    tags: [tags.web],
+    subTasks: [],
+    priority: 'HIGH',
+    status: 'IN_PROGRESS',
+    startDate: '2026-12-01',
+    dueDate: '2026-12-20',
+    completedAt: null,
+    estimatedMinutes: 240,
+    actualMinutes: 120,
+    position: 1,
+    progress: 55,
+    version: 1,
+    createdAt: '2026-12-01T09:00:00Z',
+    updatedAt: '2026-12-12T09:00:00Z',
   },
   {
-    id: 't2', title: 'Rédiger la maquette de la newsletter', description: 'Proposer 3 directions visuelles pour la première édition.', project: { id: 'p2', name: 'Newsletter BRAIN' }, tags: [tags.design], subTasks: [], priority: 'MEDIUM', status: 'TODO', startDate: null, dueDate: '2026-12-22', completedAt: null, estimatedMinutes: 180, actualMinutes: null, position: 2, progress: 0, version: 1, createdAt: '2026-12-05T09:00:00Z', updatedAt: '2026-12-05T09:00:00Z',
+    id: 't2',
+    title: 'Rédiger la maquette de la newsletter',
+    description: 'Proposer 3 directions visuelles pour la première édition.',
+    project: { id: 'p2', name: 'Newsletter BRAIN' },
+    tags: [tags.design],
+    subTasks: [],
+    priority: 'MEDIUM',
+    status: 'TODO',
+    startDate: null,
+    dueDate: '2026-12-22',
+    completedAt: null,
+    estimatedMinutes: 180,
+    actualMinutes: null,
+    position: 2,
+    progress: 0,
+    version: 1,
+    createdAt: '2026-12-05T09:00:00Z',
+    updatedAt: '2026-12-05T09:00:00Z',
   },
   {
-    id: 't3', title: 'Corriger le fil d’activité', description: 'Les libellés d’action ne s’affichent pas correctement.', project: null, tags: [], subTasks: [], priority: 'URGENT', status: 'WAITING', startDate: '2026-12-10', dueDate: '2026-12-15', completedAt: null, estimatedMinutes: 60, actualMinutes: null, position: 3, progress: 30, version: 4, createdAt: '2026-12-10T09:00:00Z', updatedAt: '2026-12-11T09:00:00Z',
+    id: 't3',
+    title: 'Corriger le fil d’activité',
+    description: 'Les libellés d’action ne s’affichent pas correctement.',
+    project: null,
+    tags: [],
+    subTasks: [],
+    priority: 'URGENT',
+    status: 'WAITING',
+    startDate: '2026-12-10',
+    dueDate: '2026-12-15',
+    completedAt: null,
+    estimatedMinutes: 60,
+    actualMinutes: null,
+    position: 3,
+    progress: 30,
+    version: 4,
+    createdAt: '2026-12-10T09:00:00Z',
+    updatedAt: '2026-12-11T09:00:00Z',
   },
   {
-    id: 't4', title: 'Préparer la séance de cardio', description: null, project: { id: 'p3', name: 'Plan de reprise sportive' }, tags: [tags.santé], subTasks: [], priority: 'LOW', status: 'DONE', startDate: '2026-11-18', dueDate: '2026-11-18', completedAt: '2026-11-18T19:00:00Z', estimatedMinutes: 45, actualMinutes: 50, position: 4, progress: 100, version: 1, createdAt: '2026-11-18T08:00:00Z', updatedAt: '2026-11-18T20:00:00Z',
+    id: 't4',
+    title: 'Préparer la séance de cardio',
+    description: null,
+    project: { id: 'p3', name: 'Plan de reprise sportive' },
+    tags: [tags.santé],
+    subTasks: [],
+    priority: 'LOW',
+    status: 'DONE',
+    startDate: '2026-11-18',
+    dueDate: '2026-11-18',
+    completedAt: '2026-11-18T19:00:00Z',
+    estimatedMinutes: 45,
+    actualMinutes: 50,
+    position: 4,
+    progress: 100,
+    version: 1,
+    createdAt: '2026-11-18T08:00:00Z',
+    updatedAt: '2026-11-18T20:00:00Z',
   },
 ];
 
 const goals: Goal[] = [
   {
-    id: 'g1', title: 'Lancer la v1 de BRAIN', description: 'Mettre en production une première version complète et stable.', category: categories.dev, startDate: '2026-08-01', targetDate: '2027-03-31', priority: 'HIGH', status: 'IN_PROGRESS', progress: 70, projects: [{ id: 'p1', name: 'Refonte du tableau de bord BRAIN', status: 'IN_PROGRESS' }], version: 1, createdAt: '2026-08-01T08:00:00Z', updatedAt: '2026-12-10T08:00:00Z', archivedAt: null,
+    id: 'g1',
+    title: 'Lancer la v1 de BRAIN',
+    description: 'Mettre en production une première version complète et stable.',
+    category: categories.dev,
+    startDate: '2026-08-01',
+    targetDate: '2027-03-31',
+    priority: 'HIGH',
+    status: 'IN_PROGRESS',
+    progress: 70,
+    projects: [{ id: 'p1', name: 'Refonte du tableau de bord BRAIN', status: 'IN_PROGRESS' }],
+    version: 1,
+    createdAt: '2026-08-01T08:00:00Z',
+    updatedAt: '2026-12-10T08:00:00Z',
+    archivedAt: null,
   },
   {
-    id: 'g2', title: 'Équilibre vie pro / perso', description: 'Réserver du temps non numérique chaque week-end.', category: categories.perso, startDate: '2026-09-01', targetDate: '2026-12-31', priority: 'MEDIUM', status: 'ON_HOLD', progress: 45, projects: [{ id: 'p3', name: 'Plan de reprise sportive', status: 'ON_HOLD' }], version: 1, createdAt: '2026-09-01T08:00:00Z', updatedAt: '2026-11-25T08:00:00Z', archivedAt: null,
+    id: 'g2',
+    title: 'Équilibre vie pro / perso',
+    description: 'Réserver du temps non numérique chaque week-end.',
+    category: categories.perso,
+    startDate: '2026-09-01',
+    targetDate: '2026-12-31',
+    priority: 'MEDIUM',
+    status: 'ON_HOLD',
+    progress: 45,
+    projects: [{ id: 'p3', name: 'Plan de reprise sportive', status: 'ON_HOLD' }],
+    version: 1,
+    createdAt: '2026-09-01T08:00:00Z',
+    updatedAt: '2026-11-25T08:00:00Z',
+    archivedAt: null,
   },
 ];
 
 const notes: Note[] = [
   {
-    id: 'n1', title: 'Notes de conception — Dashboard', content: 'Privilégier 4 cartes de stats en haut, puis deux graphiques côte à côte. Garder une colonne « activité récente » à droite.', category: categories.dev, project: { id: 'p1', name: 'Refonte du tableau de bord BRAIN' }, tags: [tags.web, tags.design], attachments: [], version: 2, createdAt: '2026-11-15T10:00:00Z', updatedAt: '2026-12-09T10:00:00Z', archivedAt: null,
+    id: 'n1',
+    title: 'Notes de conception — Dashboard',
+    content:
+      'Privilégier 4 cartes de stats en haut, puis deux graphiques côte à côte. Garder une colonne « activité récente » à droite.',
+    category: categories.dev,
+    project: { id: 'p1', name: 'Refonte du tableau de bord BRAIN' },
+    tags: [tags.web, tags.design],
+    attachments: [],
+    version: 2,
+    createdAt: '2026-11-15T10:00:00Z',
+    updatedAt: '2026-12-09T10:00:00Z',
+    archivedAt: null,
   },
   {
-    id: 'n2', title: 'Idées de contenus', content: 'Interviews d’utilisateurs, retours d’expérience, astuces de productivité hebdomadaires.', category: categories.perso, project: null, tags: [], attachments: [], version: 1, createdAt: '2026-12-02T10:00:00Z', updatedAt: '2026-12-02T10:00:00Z', archivedAt: null,
+    id: 'n2',
+    title: 'Idées de contenus',
+    content:
+      'Interviews d’utilisateurs, retours d’expérience, astuces de productivité hebdomadaires.',
+    category: categories.perso,
+    project: null,
+    tags: [],
+    attachments: [],
+    version: 1,
+    createdAt: '2026-12-02T10:00:00Z',
+    updatedAt: '2026-12-02T10:00:00Z',
+    archivedAt: null,
   },
 ];
 
 const resources: Resource[] = [
   {
-    id: 'r1', type: 'GITHUB_REPOSITORY', title: 'Dépôt BRAIN', description: 'Code source de la plateforme (web + api).', url: 'https://github.com/jeremy17315/BRAIN', category: categories.dev, project: { id: 'p1', name: 'Refonte du tableau de bord BRAIN' }, attachments: [], metadata: null, version: 1, createdAt: '2026-08-10T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z', archivedAt: null,
+    id: 'r1',
+    type: 'GITHUB_REPOSITORY',
+    title: 'Dépôt BRAIN',
+    description: 'Code source de la plateforme (web + api).',
+    url: 'https://github.com/jeremy17315/BRAIN',
+    category: categories.dev,
+    project: { id: 'p1', name: 'Refonte du tableau de bord BRAIN' },
+    attachments: [],
+    metadata: null,
+    version: 1,
+    createdAt: '2026-08-10T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+    archivedAt: null,
   },
   {
-    id: 'r2', type: 'DOCUMENTATION', title: 'Guide de démarrage rapide', description: 'Documentation interne pour installer le projet en local.', url: 'https://github.com/jeremy17315/BRAIN/blob/main/README.md', category: categories.dev, project: null, attachments: [], metadata: null, version: 1, createdAt: '2026-08-12T10:00:00Z', updatedAt: '2026-08-12T10:00:00Z', archivedAt: null,
+    id: 'r2',
+    type: 'DOCUMENTATION',
+    title: 'Guide de démarrage rapide',
+    description: 'Documentation interne pour installer le projet en local.',
+    url: 'https://github.com/jeremy17315/BRAIN/blob/main/README.md',
+    category: categories.dev,
+    project: null,
+    attachments: [],
+    metadata: null,
+    version: 1,
+    createdAt: '2026-08-12T10:00:00Z',
+    updatedAt: '2026-08-12T10:00:00Z',
+    archivedAt: null,
   },
   {
-    id: 'r3', type: 'LINK', title: 'Inspiration design — dashboards', description: 'Collection de tableaux de bord pour le compte personnel.', url: 'https://example.com/dashboards', category: categories.perso, project: null, attachments: [], metadata: null, version: 1, createdAt: '2026-11-28T10:00:00Z', updatedAt: '2026-11-28T10:00:00Z', archivedAt: null,
+    id: 'r3',
+    type: 'LINK',
+    title: 'Inspiration design — dashboards',
+    description: 'Collection de tableaux de bord pour le compte personnel.',
+    url: 'https://example.com/dashboards',
+    category: categories.perso,
+    project: null,
+    attachments: [],
+    metadata: null,
+    version: 1,
+    createdAt: '2026-11-28T10:00:00Z',
+    updatedAt: '2026-11-28T10:00:00Z',
+    archivedAt: null,
   },
 ];
 
@@ -165,9 +460,33 @@ const taskStatusCounts: StatusCount[] = [
 ];
 
 const upcoming: DeadlineItem[] = [
-  { id: 'u1', type: 'TASK_DUE', title: 'Intégrer le graphique de statuts', date: '2026-12-20T00:00:00Z', resourceType: 'task', resourceId: 't1', projectId: 'p1' },
-  { id: 'u2', type: 'PROJECT_DEADLINE', title: 'Refonte du tableau de bord BRAIN', date: '2027-02-15T00:00:00Z', resourceType: 'project', resourceId: 'p1', projectId: null },
-  { id: 'u3', type: 'TASK_DUE', title: 'Rédiger la maquette de la newsletter', date: '2026-12-22T00:00:00Z', resourceType: 'task', resourceId: 't2', projectId: 'p2' },
+  {
+    id: 'u1',
+    type: 'TASK_DUE',
+    title: 'Intégrer le graphique de statuts',
+    date: '2026-12-20T00:00:00Z',
+    resourceType: 'task',
+    resourceId: 't1',
+    projectId: 'p1',
+  },
+  {
+    id: 'u2',
+    type: 'PROJECT_DEADLINE',
+    title: 'Refonte du tableau de bord BRAIN',
+    date: '2027-02-15T00:00:00Z',
+    resourceType: 'project',
+    resourceId: 'p1',
+    projectId: null,
+  },
+  {
+    id: 'u3',
+    type: 'TASK_DUE',
+    title: 'Rédiger la maquette de la newsletter',
+    date: '2026-12-22T00:00:00Z',
+    resourceType: 'task',
+    resourceId: 't2',
+    projectId: 'p2',
+  },
 ];
 
 const latestIdeas = ideas.slice(0, 5).map((idea) => ({
@@ -179,11 +498,46 @@ const latestIdeas = ideas.slice(0, 5).map((idea) => ({
 }));
 
 const recentActivities: ActivityType[] = [
-  { id: 'a1', entityType: 'PROJECT', entityId: 'p1', action: 'updated', metadata: { title: 'Refonte du tableau de bord BRAIN' }, createdAt: '2026-12-12T09:10:00Z' },
-  { id: 'a2', entityType: 'TASK', entityId: 't1', action: 'updated', metadata: { title: 'Intégrer le graphique de statuts' }, createdAt: '2026-12-12T08:40:00Z' },
-  { id: 'a3', entityType: 'IDEA', entityId: 'i3', action: 'created', metadata: { title: 'Table basse modulaire' }, createdAt: '2026-12-08T18:45:00Z' },
-  { id: 'a4', entityType: 'GOAL', entityId: 'g1', action: 'updated', metadata: { title: 'Lancer la v1 de BRAIN' }, createdAt: '2026-12-10T08:00:00Z' },
-  { id: 'a5', entityType: 'NOTE', entityId: 'n1', action: 'updated', metadata: { title: 'Notes de conception — Dashboard' }, createdAt: '2026-12-09T10:00:00Z' },
+  {
+    id: 'a1',
+    entityType: 'PROJECT',
+    entityId: 'p1',
+    action: 'updated',
+    metadata: { title: 'Refonte du tableau de bord BRAIN' },
+    createdAt: '2026-12-12T09:10:00Z',
+  },
+  {
+    id: 'a2',
+    entityType: 'TASK',
+    entityId: 't1',
+    action: 'updated',
+    metadata: { title: 'Intégrer le graphique de statuts' },
+    createdAt: '2026-12-12T08:40:00Z',
+  },
+  {
+    id: 'a3',
+    entityType: 'IDEA',
+    entityId: 'i3',
+    action: 'created',
+    metadata: { title: 'Table basse modulaire' },
+    createdAt: '2026-12-08T18:45:00Z',
+  },
+  {
+    id: 'a4',
+    entityType: 'GOAL',
+    entityId: 'g1',
+    action: 'updated',
+    metadata: { title: 'Lancer la v1 de BRAIN' },
+    createdAt: '2026-12-10T08:00:00Z',
+  },
+  {
+    id: 'a5',
+    entityType: 'NOTE',
+    entityId: 'n1',
+    action: 'updated',
+    metadata: { title: 'Notes de conception — Dashboard' },
+    createdAt: '2026-12-09T10:00:00Z',
+  },
 ];
 
 const taskStatusLabels = {
@@ -194,7 +548,15 @@ const taskStatusLabels = {
   CANCELLED: 'Annulé',
 };
 
-function NavButton({ href, icon: Icon, label }: { href: string; icon: typeof Activity; label: string }) {
+function NavButton({
+  href,
+  icon: Icon,
+  label,
+}: {
+  href: string;
+  icon: typeof Activity;
+  label: string;
+}) {
   return (
     <Button variant="ghost" size="sm" render={<Link href={href} />}>
       <Icon />
@@ -218,7 +580,10 @@ export default function PreviewPage() {
             </span>
             <span className="font-bold tracking-[0.2em] text-[#111c3d]">BRAIN</span>
           </Link>
-          <nav className="flex max-w-full items-center gap-1 overflow-x-auto" aria-label="Navigation principale">
+          <nav
+            className="flex max-w-full items-center gap-1 overflow-x-auto"
+            aria-label="Navigation principale"
+          >
             <NavButton href="/dashboard" icon={LayoutDashboard} label="Tableau de bord" />
             <NavButton href="/search" icon={Search} label="Recherche" />
             <NavButton href="/activities" icon={Activity} label="Activité" />
@@ -239,19 +604,25 @@ export default function PreviewPage() {
               <p className="text-sm font-medium">Aperçu</p>
               <p className="max-w-40 truncate text-xs text-slate-500">données fictives</p>
             </div>
-            <span className="grid size-9 place-items-center rounded-full bg-[#111c3d] text-sm font-semibold text-white">AP</span>
+            <span className="grid size-9 place-items-center rounded-full bg-[#111c3d] text-sm font-semibold text-white">
+              AP
+            </span>
           </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-7xl space-y-10 px-5 py-8 sm:px-8 sm:py-10">
         <section className="space-y-3">
-          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">Aperçu visuel — données fictives</Badge>
-          <h1 className="text-3xl font-semibold tracking-tight text-[#111c3d]">BRAIN — Galerie des écrans</h1>
+          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">
+            Aperçu visuel — données fictives
+          </Badge>
+          <h1 className="text-3xl font-semibold tracking-tight text-[#111c3d]">
+            BRAIN — Galerie des écrans
+          </h1>
           <p className="max-w-2xl leading-7 text-slate-600">
-            Cette page réutilise les vrais composants de l’application (tableau de bord, cartes d’idées,
-            projets, tâches, objectifs, notes, ressources) avec des données d’exemple. Aucune connexion au
-            backend n’est requise pour la visualiser.
+            Cette page réutilise les vrais composants de l’application (tableau de bord, cartes
+            d’idées, projets, tâches, objectifs, notes, ressources) avec des données d’exemple.
+            Aucune connexion au backend n’est requise pour la visualiser.
           </p>
         </section>
 
@@ -259,19 +630,73 @@ export default function PreviewPage() {
         <section className="space-y-5">
           <h2 className="text-xl font-semibold text-[#111c3d]">Tableau de bord</h2>
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatsCard icon={FolderKanban} label="Projets total" value={stats.projects.total} detail="Hors archives" tone="blue" />
-            <StatsCard icon={Play} label="Projets en cours" value={stats.projects.inProgress} detail="Actuellement actifs" />
-            <StatsCard icon={CheckCircle2} label="Projets terminés" value={stats.projects.completed} detail="Objectifs réalisés" tone="green" />
-            <StatsCard icon={Pause} label="Projets en pause" value={stats.projects.onHold} detail="À reprendre" tone="orange" />
-            <StatsCard icon={CheckSquare} label="Tâches total" value={stats.tasks.total} detail="Hors annulées" tone="blue" />
-            <StatsCard icon={CheckCheck} label="Tâches terminées" value={stats.tasks.done} detail={`${stats.tasks.total - stats.tasks.done} restantes`} tone="green" />
-            <StatsCard icon={AlertTriangle} label="Tâches en retard" value={stats.tasks.overdue} detail="Échéance dépassée" tone="orange" />
-            <StatsCard icon={CalendarDays} label="Prévues aujourd’hui" value={stats.tasks.today} detail="À traiter aujourd’hui" />
+            <StatsCard
+              icon={FolderKanban}
+              label="Projets total"
+              value={stats.projects.total}
+              detail="Hors archives"
+              tone="blue"
+            />
+            <StatsCard
+              icon={Play}
+              label="Projets en cours"
+              value={stats.projects.inProgress}
+              detail="Actuellement actifs"
+            />
+            <StatsCard
+              icon={CheckCircle2}
+              label="Projets terminés"
+              value={stats.projects.completed}
+              detail="Objectifs réalisés"
+              tone="green"
+            />
+            <StatsCard
+              icon={Pause}
+              label="Projets en pause"
+              value={stats.projects.onHold}
+              detail="À reprendre"
+              tone="orange"
+            />
+            <StatsCard
+              icon={CheckSquare}
+              label="Tâches total"
+              value={stats.tasks.total}
+              detail="Hors annulées"
+              tone="blue"
+            />
+            <StatsCard
+              icon={CheckCheck}
+              label="Tâches terminées"
+              value={stats.tasks.done}
+              detail={`${stats.tasks.total - stats.tasks.done} restantes`}
+              tone="green"
+            />
+            <StatsCard
+              icon={AlertTriangle}
+              label="Tâches en retard"
+              value={stats.tasks.overdue}
+              detail="Échéance dépassée"
+              tone="orange"
+            />
+            <StatsCard
+              icon={CalendarDays}
+              label="Prévues aujourd’hui"
+              value={stats.tasks.today}
+              detail="À traiter aujourd’hui"
+            />
           </section>
 
           <section className="grid gap-5 lg:grid-cols-2">
-            <StatusChart title="Projets par statut" data={projectStatusCounts} labels={projectStatusLabels} />
-            <StatusChart title="Tâches par statut" data={taskStatusCounts} labels={taskStatusLabels} />
+            <StatusChart
+              title="Projets par statut"
+              data={projectStatusCounts}
+              labels={projectStatusLabels}
+            />
+            <StatusChart
+              title="Tâches par statut"
+              data={taskStatusCounts}
+              labels={taskStatusLabels}
+            />
           </section>
 
           <section className="grid items-start gap-5 lg:grid-cols-2">
@@ -284,12 +709,18 @@ export default function PreviewPage() {
                 {upcoming.map((item) => (
                   <Link
                     key={item.id}
-                    href={item.resourceType === 'task' ? `/tasks/${item.resourceId}` : `/projects/${item.resourceId}`}
+                    href={
+                      item.resourceType === 'task'
+                        ? `/tasks/${item.resourceId}`
+                        : `/projects/${item.resourceId}`
+                    }
                     className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
                   >
                     <CalendarDays className="size-4 text-orange-500" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-[#111c3d]">{item.title}</span>
+                      <span className="block truncate text-sm font-medium text-[#111c3d]">
+                        {item.title}
+                      </span>
                       <span className="text-xs text-slate-500">
                         {item.type === 'TASK_DUE' ? 'Tâche' : 'Projet'} · {formatDate(item.date)}
                       </span>
@@ -310,7 +741,9 @@ export default function PreviewPage() {
                     href={`/ideas/${idea.id}`}
                     className="block rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
                   >
-                    <span className="block truncate text-sm font-medium text-[#111c3d]">{idea.title}</span>
+                    <span className="block truncate text-sm font-medium text-[#111c3d]">
+                      {idea.title}
+                    </span>
                     <span className="mt-1 flex flex-wrap gap-2 text-xs text-slate-500">
                       <span>{ideaStatusLabels[idea.status]}</span>
                       <span>·</span>

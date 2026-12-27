@@ -41,10 +41,7 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
       headers: { 'Content-Type': upstream.headers.get('Content-Type') ?? 'application/json' },
     });
   } catch {
-    return Response.json(
-      { message: 'API indisponible. Réessayez plus tard.' },
-      { status: 503 },
-    );
+    return Response.json({ message: 'API indisponible. Réessayez plus tard.' }, { status: 503 });
   }
 }
 

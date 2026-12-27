@@ -28,9 +28,7 @@ export function SwRegistration() {
         if (typeof caches !== 'undefined') {
           const keys = await caches.keys();
           await Promise.all(
-            keys
-              .filter((key) => key.startsWith('brain-'))
-              .map((key) => caches.delete(key)),
+            keys.filter((key) => key.startsWith('brain-')).map((key) => caches.delete(key)),
           );
         }
       })

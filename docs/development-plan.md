@@ -6,16 +6,16 @@ Chaque phase est livrée avec ses fichiers, commandes, tests, anomalies et limit
 
 ## Phasage
 
-| Phase                | Contenu et critère de sortie                                                            | État                                                       |
-| -------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| 1 — Fondations       | Monorepo, Docker, PostgreSQL 17, Prisma, Next.js/NestJS, communication et documentation | Socle réalisé ; validation Docker sur hôte équipé restante |
-| 2 — Authentification | Argon2id, sessions rotatives, profil, guards, isolation par utilisateur, tests d’accès  | Implémentée et testée ; validation PostgreSQL restante     |
-| 3 — Idées et projets | Catégories, Brain Dump, transformation transactionnelle, projets et vues                | Implémentée et testée ; validation PostgreSQL restante     |
-| 4 — Productivité     | Tâches/sous-tâches, calendrier, notes, ressources, objectifs, archives                  | Implémentée et testée ; validation PostgreSQL restante     |
-| 5 — Dashboard        | Statistiques SQL réelles, recherche globale, activités                                  | Implémentée et testée ; validation PostgreSQL restante     |
-| 6 — PWA et sync      | Cache, IndexedDB, outbox idempotente, conflits et tests réseau                          | Démarrée : socle PWA (manifest, service worker, fallback hors ligne), outbox idempotente IndexedDB, rejeu same-origin via proxy BFF, détection de conflits (409) et tests         |
-| 7 — Mobile           | Expo, API partagée, notifications locales et synchronisation                            | Non commencée                                              |
-| 8 — Finalisation     | Tests unitaires/intégration/fonctionnels/sécurité et guides finaux                      | Non commencée                                              |
+| Phase                | Contenu et critère de sortie                                                            | État                                                                                                                                                                      |
+| -------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 — Fondations       | Monorepo, Docker, PostgreSQL 17, Prisma, Next.js/NestJS, communication et documentation | Socle réalisé ; validation Docker sur hôte équipé restante                                                                                                                |
+| 2 — Authentification | Argon2id, sessions rotatives, profil, guards, isolation par utilisateur, tests d’accès  | Implémentée et testée ; validation PostgreSQL restante                                                                                                                    |
+| 3 — Idées et projets | Catégories, Brain Dump, transformation transactionnelle, projets et vues                | Implémentée et testée ; validation PostgreSQL restante                                                                                                                    |
+| 4 — Productivité     | Tâches/sous-tâches, calendrier, notes, ressources, objectifs, archives                  | Implémentée et testée ; validation PostgreSQL restante                                                                                                                    |
+| 5 — Dashboard        | Statistiques SQL réelles, recherche globale, activités                                  | Implémentée et testée ; validation PostgreSQL restante                                                                                                                    |
+| 6 — PWA et sync      | Cache, IndexedDB, outbox idempotente, conflits et tests réseau                          | Démarrée : socle PWA (manifest, service worker, fallback hors ligne), outbox idempotente IndexedDB, rejeu same-origin via proxy BFF, détection de conflits (409) et tests |
+| 7 — Mobile           | Expo, API partagée, notifications locales et synchronisation                            | Non commencée                                                                                                                                                             |
+| 8 — Finalisation     | Tests unitaires/intégration/fonctionnels/sécurité et guides finaux                      | Non commencée                                                                                                                                                             |
 
 ## Dépendances entre phases
 
