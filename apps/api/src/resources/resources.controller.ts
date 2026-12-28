@@ -14,6 +14,7 @@ import {
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import type { Paginated, Resource, UserProfile } from '@brain/shared';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { ExpectedVersion } from '../common/decorators/expected-version.decorator.js';
 import {
   CreateResourceDto,
   ListResourcesQueryDto,
@@ -56,8 +57,9 @@ export class ResourcesController {
     @CurrentUser() user: UserProfile,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateResourceDto,
+    @ExpectedVersion() expectedVersion?: number,
   ): Promise<Resource> {
-    return this.resources.update(user.id, id, dto);
+    return this.resources.update(user.id, id, dto, expectedVersion);
   }
 
   @Post(':id/archive')
@@ -82,7 +84,8 @@ export class ResourcesController {
   remove(
     @CurrentUser() user: UserProfile,
     @Param('id', ParseUUIDPipe) id: string,
+    @ExpectedVersion() expectedVersion?: number,
   ): Promise<void> {
-    return this.resources.remove(user.id, id);
+    return this.resources.remove(user.id, id, expectedVersion);
   }
 }

@@ -9,6 +9,7 @@ import {
 import { ideaLifecycleAction, projectLifecycleAction } from '@/app/(protected)/content-actions';
 import { ConfirmAction } from '@/components/content/confirm-action';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { lifecycleOperation } from '@/lib/operations';
 
 const actions = {
   IDEA: ideaLifecycleAction,
@@ -17,6 +18,14 @@ const actions = {
   RESOURCE: resourceLifecycleAction,
   GOAL: goalLifecycleAction,
 };
+
+const resourceTypes = {
+  IDEA: 'idea',
+  PROJECT: 'project',
+  NOTE: 'note',
+  RESOURCE: 'resource',
+  GOAL: 'goal',
+} as const;
 
 export function ArchiveSection({
   type,
@@ -47,7 +56,11 @@ export function ArchiveSection({
                 <p className="truncate text-xs text-slate-500">{item.subtitle}</p>
               ) : null}
             </div>
-            <ConfirmAction action={actions[type].bind(null, item.id, 'restore')} size="xs">
+            <ConfirmAction
+              action={actions[type].bind(null, item.id, 'restore')}
+              operation={lifecycleOperation(resourceTypes[type], item.id, 'restore', item.title)}
+              size="xs"
+            >
               <RotateCcw /> Restaurer
             </ConfirmAction>
             <ConfirmAction

@@ -1,20 +1,24 @@
 'use client';
 
-import { useActionState } from 'react';
 import type { Category } from '@brain/shared';
 import { deleteCategoryAction, saveCategoryAction } from '@/app/(protected)/content-actions';
 import { ActionFeedback } from '@/components/auth/action-feedback';
+import { useSyncedForm } from '@/components/sync/use-synced-form';
 import { ConfirmAction } from '@/components/content/confirm-action';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { initialActionState } from '@/lib/form-state';
+import { categoryFields, lifecycleOperation, saveCategoryOperation } from '@/lib/operations';
 
 export function CategoryForm({ category }: { category?: Category }) {
-  const [state, formAction, pending] = useActionState(saveCategoryAction, initialActionState);
+  const { state, pending, formProps } = useSyncedForm({
+    action: saveCategoryAction,
+    operation: saveCategoryOperation,
+    fields: category ? categoryFields(category) : undefined,
+  });
 
   const fields = (
-    <form action={formAction} className="space-y-4">
+    <form {...formProps} className="space-y-4">
       {category ? <input type="hidden" name="id" value={category.id} /> : null}
       <ActionFeedback state={state} />
       <div className="space-y-2">
@@ -78,6 +82,7 @@ export function CategoryForm({ category }: { category?: Category }) {
         {fields}
         <ConfirmAction
           action={deleteCategoryAction.bind(null, category.id)}
+          operation={lifecycleOperation('category', category.id, 'delete', category.name)}
           confirmation="Supprimer cette catégorie ? Les idées et projets associés seront conservés sans catégorie active."
           variant="destructive"
           size="sm"

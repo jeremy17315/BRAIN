@@ -1,13 +1,14 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
 import type { CalendarEvent, Project, Task } from '@brain/shared';
 import { saveReminderAction } from '@/app/(protected)/calendar-actions';
 import { ActionFeedback } from '@/components/auth/action-feedback';
+import { useSyncedForm } from '@/components/sync/use-synced-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { initialActionState } from '@/lib/form-state';
+import { createReminderOperation } from '@/lib/operations';
 
 const selectClass =
   'h-9 w-full rounded-lg border border-input bg-white px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -21,12 +22,15 @@ export function ReminderForm({
   projects: Project[];
   events: CalendarEvent[];
 }) {
-  const [state, formAction, pending] = useActionState(saveReminderAction, initialActionState);
+  const { state, pending, formProps } = useSyncedForm({
+    action: saveReminderAction,
+    operation: createReminderOperation,
+  });
   const [targetType, setTargetType] = useState('taskId');
   const targets = targetType === 'taskId' ? tasks : targetType === 'projectId' ? projects : events;
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form {...formProps} className="space-y-5">
       <ActionFeedback state={state} />
       <div className="space-y-2">
         <Label htmlFor="title">Titre du rappel</Label>

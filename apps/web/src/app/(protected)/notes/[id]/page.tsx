@@ -7,6 +7,7 @@ import { NoteForm } from '@/components/productivity/note-form';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 import { getCategories, getNote, getProjects } from '@/lib/content-api';
 
 export default async function NoteDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -34,12 +35,21 @@ export default async function NoteDetailPage({ params }: { params: Promise<{ id:
         <div className="flex gap-2">
           <ConfirmAction
             action={noteLifecycleAction.bind(null, note.id, archived ? 'restore' : 'archive')}
+            operation={lifecycleOperation(
+              'note',
+              note.id,
+              archived ? 'restore' : 'archive',
+              note.title,
+            )}
+            version={note.version}
           >
             {archived ? <RotateCcw /> : <Archive />}
             {archived ? 'Restaurer' : 'Archiver'}
           </ConfirmAction>
           <ConfirmAction
             action={noteLifecycleAction.bind(null, note.id, 'delete')}
+            operation={lifecycleOperation('note', note.id, 'delete', note.title)}
+            version={note.version}
             variant="destructive"
             confirmation="Supprimer cette note ?"
           >

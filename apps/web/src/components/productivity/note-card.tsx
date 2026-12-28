@@ -6,6 +6,7 @@ import { ConfirmAction } from '@/components/content/confirm-action';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 
 export function NoteCard({ note }: { note: Note }) {
   const archived = Boolean(note.archivedAt);
@@ -38,6 +39,13 @@ export function NoteCard({ note }: { note: Note }) {
         <span>{formatDate(note.updatedAt)}</span>
         <ConfirmAction
           action={noteLifecycleAction.bind(null, note.id, archived ? 'restore' : 'archive')}
+          operation={lifecycleOperation(
+            'note',
+            note.id,
+            archived ? 'restore' : 'archive',
+            note.title,
+          )}
+          version={note.version}
           variant="ghost"
           size="xs"
         >

@@ -12,6 +12,7 @@ import {
   assertCoherentDates,
   toDateUpdate,
 } from '../common/validation/dates.js';
+import { assertVersion, versionFilter } from '../common/versioning.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import type {
@@ -124,13 +125,20 @@ export class GoalsService {
     return result;
   }
 
-  async update(userId: string, id: string, dto: UpdateGoalDto): Promise<Goal> {
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateGoalDto,
+    expectedVersion?: number,
+  ): Promise<Goal> {
     const current = await this.prisma.goal.findFirst({
       where: { id, userId, deletedAt: null },
+      include: { projects: { select: { projectId: true } } },
     });
     if (!current) {
       throw new NotFoundException('Objectif introuvable.');
     }
+    assertVersion(current.version, expectedVersion);
     if (current.status === 'ARCHIVED' && dto.status) {
       throw new BadRequestException(
         "Restaurez l'objectif avant de modifier son statut.",
@@ -140,7 +148,12 @@ export class GoalsService {
       await this.categories.assertOwned(userId, dto.categoryId);
     }
     if (dto.projectIds !== undefined) {
-      await this.projects.assertManyOwned(userId, dto.projectIds);
+      // Un lien inchangé reste accepté même si le projet a été supprimé depuis.
+      const linked = new Set(current.projects.map((link) => link.projectId));
+      await this.projects.assertManyOwned(
+        userId,
+        dto.projectIds.filter((projectId) => !linked.has(projectId)),
+      );
     }
     assertCoherentDates(
       dto.startDate === undefined ? current.startDate : dto.startDate,
@@ -153,7 +166,7 @@ export class GoalsService {
 
     await this.prisma.$transaction(async (transaction) => {
       await transaction.goal.update({
-        where: { id },
+        where: { id, ...versionFilter(expectedVersion) },
         data: {
           ...scalar,
           startDate: toDateUpdate(dto.startDate),
@@ -231,15 +244,20 @@ export class GoalsService {
     return result;
   }
 
-  async remove(userId: string, id: string): Promise<void> {
+  async remove(
+    userId: string,
+    id: string,
+    expectedVersion?: number,
+  ): Promise<void> {
     const goal = await this.prisma.goal.findFirst({
       where: { id, userId, deletedAt: null },
     });
     if (!goal) {
       throw new NotFoundException('Objectif introuvable.');
     }
+    assertVersion(goal.version, expectedVersion);
     await this.prisma.goal.update({
-      where: { id },
+      where: { id, ...versionFilter(expectedVersion) },
       data: {
         deletedAt: new Date(),
         archivedAt: new Date(),

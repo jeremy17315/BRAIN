@@ -10,6 +10,7 @@ import { Prisma } from '@prisma/client';
 import { CategoriesService } from '../categories/categories.service.js';
 import { ActivitiesService } from '../activities/activities.service.js';
 import { assertCoherentDates } from '../common/validation/dates.js';
+import { assertVersion, versionFilter } from '../common/versioning.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import { TagsService } from '../tags/tags.service.js';
@@ -120,14 +121,20 @@ export class IdeasService {
     return result;
   }
 
-  async update(userId: string, id: string, dto: UpdateIdeaDto): Promise<Idea> {
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateIdeaDto,
+    expectedVersion?: number,
+  ): Promise<Idea> {
     const current = await this.prisma.idea.findFirst({
       where: { id, userId, deletedAt: null },
-      select: { id: true, status: true },
+      select: { id: true, version: true, status: true },
     });
     if (!current) {
       throw new NotFoundException('Idée introuvable.');
     }
+    assertVersion(current.version, expectedVersion);
     if (current.status === 'TRANSFORMED' && dto.status) {
       throw new BadRequestException(
         'Une idée transformée conserve son lien avec le projet.',
@@ -148,7 +155,7 @@ export class IdeasService {
     }
     await this.prisma.$transaction(async (transaction) => {
       await transaction.idea.update({
-        where: { id },
+        where: { id, ...versionFilter(expectedVersion) },
         data: { ...scalar, version: { increment: 1 } },
       });
       if (tagNames !== undefined) {
@@ -222,15 +229,20 @@ export class IdeasService {
     return result;
   }
 
-  async remove(userId: string, id: string): Promise<void> {
+  async remove(
+    userId: string,
+    id: string,
+    expectedVersion?: number,
+  ): Promise<void> {
     const idea = await this.prisma.idea.findFirst({
       where: { id, userId, deletedAt: null },
     });
     if (!idea) {
       throw new NotFoundException('Idée introuvable.');
     }
+    assertVersion(idea.version, expectedVersion);
     await this.prisma.idea.update({
-      where: { id },
+      where: { id, ...versionFilter(expectedVersion) },
       data: {
         deletedAt: new Date(),
         archivedAt: new Date(),

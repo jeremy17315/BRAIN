@@ -1,28 +1,33 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState } from 'react';
 import type { Category, Idea } from '@brain/shared';
 import { saveIdeaAction } from '@/app/(protected)/content-actions';
 import { ActionFeedback } from '@/components/auth/action-feedback';
+import { useSyncedForm } from '@/components/sync/use-synced-form';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ideaStatusLabels, priorityLabels } from '@/lib/content';
-import { initialActionState } from '@/lib/form-state';
+import { ideaFields, saveIdeaOperation } from '@/lib/operations';
 
 const selectClass =
   'h-9 w-full rounded-lg border border-input bg-white px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
 
 export function IdeaForm({ idea, categories }: { idea?: Idea; categories: Category[] }) {
-  const [state, formAction, pending] = useActionState(saveIdeaAction, initialActionState);
+  const { state, pending, formProps } = useSyncedForm({
+    action: saveIdeaAction,
+    operation: saveIdeaOperation,
+    fields: idea ? ideaFields(idea) : undefined,
+    version: idea?.version,
+  });
   const transformed = idea?.status === 'TRANSFORMED';
   const archived = idea?.status === 'ARCHIVED';
 
   return (
-    <form action={formAction} className="space-y-6">
+    <form {...formProps} className="space-y-6">
       {idea ? <input type="hidden" name="id" value={idea.id} /> : null}
       <ActionFeedback state={state} />
       {transformed && idea.transformedProject ? (

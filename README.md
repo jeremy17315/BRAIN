@@ -13,7 +13,7 @@ Les **phases 1 à 5** sont implémentées :
 - tâches, calendrier, notes, ressources, objectifs et archives ;
 - dashboard avec statistiques réelles, recherche globale et historique d’activité.
 
-La PWA, la synchronisation hors ligne et le mobile ne sont pas encore implémentés. Aucune donnée fictive n’est utilisée.
+La PWA et la synchronisation hors ligne sont décrites dans [docs/pwa-sync.md](docs/pwa-sync.md). Le mobile n’est pas encore implémenté. Aucune donnée fictive n’est utilisée.
 
 ## Stack
 

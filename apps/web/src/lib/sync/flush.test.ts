@@ -1,165 +1,213 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MemorySyncStorage } from './store';
-import { enqueueOutboxEntry } from './outbox';
+import type { SyncOutboxEntry, SyncRequest } from '@brain/shared';
+import { keepMine } from './conflicts';
 import { flushOutbox } from './flush';
+import { buildOutboxEntry, createOperationId } from './outbox';
+import { MemorySyncStorage } from './store';
 
-function okResponse(body: Record<string, unknown> = {}): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
+const USER = 'user-1';
+const editTask: SyncRequest = {
+  operation: 'update',
+  resourceType: 'task',
+  resourceId: 't1',
+  endpoint: '/tasks/t1',
+  method: 'PATCH',
+  body: { title: 'A' },
+  label: 'Modifier la tâche « A »',
+};
+const createIdea: SyncRequest = {
+  operation: 'create',
+  resourceType: 'idea',
+  resourceId: null,
+  endpoint: '/ideas',
+  method: 'POST',
+  body: { title: 'Idée' },
+  label: 'Créer l’idée « Idée »',
+};
+
+/** File contenant les requêtes données, dans l'ordre, une par seconde. */
+async function queue(...items: [id: string, request: SyncRequest, version?: number][]) {
+  const storage = new MemorySyncStorage();
+  for (const [index, [id, request, expectedVersion]] of items.entries()) {
+    await storage.put(
+      buildOutboxEntry(request, {
+        id,
+        userId: USER,
+        expectedVersion,
+        now: new Date(Date.UTC(2026, 11, 27, 10, 0, index)),
+      }),
+    );
+  }
+  return storage;
 }
 
-function conflictResponse(serverVersion: number): Response {
-  return new Response(JSON.stringify({ message: 'Conflit', expectedVersion: 1, serverVersion }), {
-    status: 409,
+function server(...responses: (Response | Error)[]) {
+  const fetchFn = vi.fn<typeof fetch>(async () => {
+    const next = responses.shift();
+    if (!next) throw new Error('Appel imprévu.');
+    if (next instanceof Error) throw next;
+    return next;
   });
+  const headers = (call: number) => fetchFn.mock.calls[call]![1]!.headers as Record<string, string>;
+  return { fetchFn, headers };
+}
+
+const conflict = (serverVersion: number | null) =>
+  Response.json(
+    { code: 'VERSION_CONFLICT', message: 'Modifié ailleurs.', serverVersion },
+    { status: 409 },
+  );
+
+async function statuses(storage: MemorySyncStorage) {
+  return (await storage.list(USER)).map((entry) => [entry.id, entry.status]);
 }
 
 describe('flushOutbox', () => {
-  it('replays entries oldest first and removes them from the outbox on success', async () => {
-    const storage = new MemorySyncStorage();
-    await enqueueOutboxEntry(storage, {
-      id: 'e1',
-      operation: 'create',
-      resourceType: 'idea',
-      endpoint: '/ideas',
-      method: 'POST',
-      body: { title: 'A' },
-      now: () => '2026-12-14T10:00:00.000Z',
-    });
-    await enqueueOutboxEntry(storage, {
-      id: 'e2',
-      operation: 'update',
-      resourceType: 'project',
-      resourceId: 'p1',
-      endpoint: '/projects/p1',
-      method: 'PATCH',
-      body: { status: 'IN_PROGRESS' },
-      expectedVersion: 2,
-      now: () => '2026-12-14T10:01:00.000Z',
-    });
-
-    const seen: string[] = [];
-    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
-      seen.push(`${init.method} ${url}`);
-      return okResponse({ id: 'created' });
-    });
-
-    const results = await flushOutbox({
-      storage,
-      apiUrl: '/api/v1',
-      fetchFn: fetchFn as typeof fetch,
-    });
-
-    expect(results.every((r) => r.status === 'replayed')).toBe(true);
-    expect(seen).toEqual(['POST /api/v1/ideas', 'PATCH /api/v1/projects/p1']);
-    expect(await storage.listOutbox()).toHaveLength(0);
-  });
-
-  it('sends If-Match and Idempotency-Key headers when expectedVersion is set', async () => {
-    const storage = new MemorySyncStorage();
-    await enqueueOutboxEntry(storage, {
-      id: 'e1',
-      operation: 'update',
-      resourceType: 'task',
-      resourceId: 't1',
-      endpoint: '/tasks/t1',
-      method: 'PATCH',
-      body: { status: 'DONE' },
-      expectedVersion: 4,
-    });
-
-    const fetchFn = vi.fn(async () => okResponse({ id: 't1' }));
-    await flushOutbox({ storage, apiUrl: '/api/v1', fetchFn: fetchFn as typeof fetch });
-
-    const call = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
-    const init = call[1];
-    const headers = init.headers as Record<string, string>;
-    expect(headers['If-Match']).toBe('4');
-    expect(headers['Idempotency-Key']).toBe('e1');
-  });
-
-  it('records a conflict and removes the entry on 409', async () => {
-    const storage = new MemorySyncStorage();
-    await enqueueOutboxEntry(storage, {
-      id: 'e1',
-      operation: 'update',
-      resourceType: 'note',
-      resourceId: 'n1',
-      endpoint: '/notes/n1',
-      method: 'PATCH',
-      body: { title: 'X' },
-      expectedVersion: 1,
-    });
-
-    const fetchFn = vi.fn(async () => conflictResponse(3));
-    const results = await flushOutbox({
-      storage,
-      apiUrl: '/api/v1',
-      fetchFn: fetchFn as typeof fetch,
-      now: () => '2026-12-14T11:00:00.000Z',
-    });
-
-    expect(results).toHaveLength(1);
-    expect(results[0].status).toBe('conflict');
-
-    const conflicts = await storage.listConflicts();
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0].serverVersion).toBe(3);
-    expect(conflicts[0].expectedVersion).toBe(1);
-
-    // Entry removed from pending after recording the conflict
-    expect(await storage.listOutbox()).toHaveLength(0);
-  });
-
-  it('keeps the entry and reports failed on network error', async () => {
-    const storage = new MemorySyncStorage();
-    await enqueueOutboxEntry(storage, {
-      id: 'e1',
-      operation: 'delete',
-      resourceType: 'resource',
-      resourceId: 'r1',
-      endpoint: '/resources/r1',
-      method: 'DELETE',
-      expectedVersion: 1,
-    });
-
-    const fetchFn = vi.fn(async () => {
-      throw new Error('Failed to fetch');
-    });
-    const results = await flushOutbox({
-      storage,
-      apiUrl: '/api/v1',
-      fetchFn: fetchFn as typeof fetch,
-    });
-
-    expect(results[0].status).toBe('failed');
-    expect(await storage.listOutbox()).toHaveLength(1);
-    expect(await storage.listConflicts()).toHaveLength(0);
-  });
-
-  it('keeps the entry on non-409 server errors', async () => {
-    const storage = new MemorySyncStorage();
-    await enqueueOutboxEntry(storage, {
-      id: 'e1',
-      operation: 'create',
-      resourceType: 'category',
-      endpoint: '/categories',
-      method: 'POST',
-      body: { name: 'X' },
-    });
-
-    const fetchFn = vi.fn(
-      async () => new Response(JSON.stringify({ message: 'Server still down' }), { status: 503 }),
+  it('rejoue dans l’ordre et retire ce que le serveur a appliqué', async () => {
+    const storage = await queue(['e1', createIdea], ['e2', editTask, 4]);
+    const { fetchFn, headers } = server(
+      Response.json({ id: 'i1', version: 1 }, { status: 201 }),
+      Response.json({ id: 't1', version: 5 }),
     );
-    const results = await flushOutbox({
-      storage,
-      apiUrl: '/api/v1',
-      fetchFn: fetchFn as typeof fetch,
-    });
 
-    expect(results[0].status).toBe('failed');
-    expect(await storage.listOutbox()).toHaveLength(1);
+    const result = await flushOutbox({ storage, userId: USER, fetchFn });
+
+    expect(result).toEqual({ replayed: 2, issue: null });
+    expect(await storage.list(USER)).toEqual([]);
+    expect(fetchFn.mock.calls.map(([url]) => url)).toEqual(['/api/v1/ideas', '/api/v1/tasks/t1']);
+    expect(headers(0)).toEqual({
+      'Content-Type': 'application/json',
+      'Idempotency-Key': 'e1',
+      'x-sync-user': USER,
+    });
+    expect(headers(1)['If-Match']).toBe('4');
+  });
+
+  it('n’entre pas en conflit avec une modification précédente du même appareil', async () => {
+    const storage = await queue(['e1', editTask, 3], ['e2', editTask, 3]);
+    const { fetchFn, headers } = server(
+      Response.json({ id: 't1', version: 4 }),
+      Response.json({ id: 't1', version: 5 }),
+    );
+
+    await flushOutbox({ storage, userId: USER, fetchFn });
+
+    expect(headers(1)['If-Match']).toBe('4');
+    expect(await storage.list(USER)).toEqual([]);
+  });
+
+  it('laisse voir une modification faite ailleurs après une action non vérifiée', async () => {
+    const archive: SyncRequest = {
+      ...editTask,
+      operation: 'archive',
+      endpoint: '/tasks/t1/archive',
+      method: 'POST',
+      body: undefined,
+    };
+    const storage = await queue(['e1', archive, 3], ['e2', editTask, 3]);
+    const { fetchFn, headers } = server(Response.json({ id: 't1', version: 8 }), conflict(8));
+
+    await flushOutbox({ storage, userId: USER, fetchFn });
+
+    expect(headers(1)['If-Match']).toBe('3');
+    expect(await statuses(storage)).toEqual([['e2', 'conflict']]);
+  });
+
+  it('garde le contenu en conflit et retient la suite sur la même ressource', async () => {
+    const storage = await queue(['e1', editTask, 3], ['e2', editTask, 3], ['e3', createIdea]);
+    const { fetchFn } = server(conflict(7), Response.json({ id: 'i1' }, { status: 201 }));
+
+    const result = await flushOutbox({ storage, userId: USER, fetchFn });
+
+    expect(result).toEqual({ replayed: 1, issue: null });
+    expect(await statuses(storage)).toEqual([
+      ['e1', 'conflict'],
+      ['e2', 'pending'],
+    ]);
+    const [entry] = await storage.list(USER);
+    expect(entry).toMatchObject({ body: { title: 'A' }, serverVersion: 7, expectedVersion: 3 });
+  });
+
+  it('applique la version de l’utilisateur quand il la garde, avec les suivantes', async () => {
+    const storage = await queue(['e1', editTask, 3], ['e2', editTask, 3]);
+    const { fetchFn, headers } = server(
+      conflict(7),
+      Response.json({ id: 't1', version: 8 }),
+      Response.json({ id: 't1', version: 9 }),
+    );
+    await flushOutbox({ storage, userId: USER, fetchFn });
+    await keepMine(storage, (await storage.list(USER))[0] as SyncOutboxEntry);
+
+    await flushOutbox({ storage, userId: USER, fetchFn });
+
+    expect([headers(1)['If-Match'], headers(2)['If-Match']]).toEqual(['7', '8']);
+    expect(await storage.list(USER)).toEqual([]);
+  });
+
+  it.each([
+    ['panne réseau', new TypeError('Failed to fetch'), 'offline'],
+    ['API arrêtée', Response.json({ message: 'Indisponible' }, { status: 503 }), 'busy'],
+    ['trop de requêtes', Response.json({}, { status: 429 }), 'busy'],
+    ['version inconnue', conflict(null), 'busy'],
+    ['portail Wi-Fi', new Response('<html>', { headers: { 'Content-Type': 'text/html' } }), 'busy'],
+    ['session expirée', Response.json({}, { status: 401 }), 'session'],
+    ['autre compte', Response.json({ code: 'SYNC_USER_MISMATCH' }, { status: 403 }), 'session'],
+  ])('conserve toute la file : %s', async (_cas, response, issue) => {
+    const storage = await queue(['e1', editTask, 1], ['e2', createIdea]);
+    const { fetchFn } = server(response);
+
+    expect(await flushOutbox({ storage, userId: USER, fetchFn })).toEqual({ replayed: 0, issue });
+    expect(await statuses(storage)).toEqual([
+      ['e1', 'pending'],
+      ['e2', 'pending'],
+    ]);
+    expect(fetchFn).toHaveBeenCalledOnce();
+  });
+
+  it('signale un refus définitif sans bloquer les autres modifications', async () => {
+    const storage = await queue(['e1', createIdea], ['e2', editTask, 1]);
+    const { fetchFn } = server(
+      Response.json({ message: ['Titre trop long.'] }, { status: 400 }),
+      Response.json({ id: 't1', version: 2 }),
+    );
+
+    await flushOutbox({ storage, userId: USER, fetchFn });
+
+    const [entry, ...others] = await storage.list(USER);
+    expect(entry).toMatchObject({ id: 'e1', status: 'rejected', message: 'Titre trop long.' });
+    expect(others).toEqual([]);
+  });
+
+  it('considère comme faite la suppression d’un élément déjà supprimé', async () => {
+    const remove: SyncRequest = {
+      ...editTask,
+      operation: 'delete',
+      method: 'DELETE',
+      body: undefined,
+    };
+    const storage = await queue(['e1', remove, 2]);
+    const { fetchFn } = server(Response.json({ message: 'Introuvable' }, { status: 404 }));
+
+    expect((await flushOutbox({ storage, userId: USER, fetchFn })).replayed).toBe(1);
+  });
+
+  it('n’envoie jamais les modifications d’un autre compte', async () => {
+    const storage = await queue(['e1', editTask, 1]);
+    const { fetchFn } = server();
+
+    await flushOutbox({ storage, userId: 'user-2', fetchFn });
+
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(await storage.list(USER)).toHaveLength(1);
+  });
+});
+
+describe('createOperationId', () => {
+  it('produit une clé acceptée par l’API, avec ou sans HTTPS', () => {
+    const accepted = /^[\w-]{8,100}$/;
+    expect(createOperationId()).toMatch(accepted);
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    expect(createOperationId()).toMatch(accepted);
+    vi.unstubAllGlobals();
   });
 });

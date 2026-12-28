@@ -1,164 +1,121 @@
-import type { SyncConflict, SyncOutboxEntry } from '@brain/shared';
+import type { SyncOutboxEntry } from '@brain/shared';
 
 /**
- * Abstract storage for the offline outbox. The browser uses IndexedDB,
- * tests and Node environments plug in the memory implementation.
+ * Stockage de la file d'attente hors ligne : IndexedDB dans le navigateur,
+ * mémoire dans les tests.
  */
 export interface SyncStorage {
-  listOutbox(): Promise<SyncOutboxEntry[]>;
-  putOutbox(entry: SyncOutboxEntry): Promise<void>;
-  removeOutbox(id: string): Promise<void>;
-  pendingCount(): Promise<number>;
-  listConflicts(): Promise<SyncConflict[]>;
-  addConflict(conflict: SyncConflict): Promise<void>;
-  clear(): Promise<void>;
+  /** Entrées du compte, de la plus ancienne à la plus récente. */
+  list(userId: string): Promise<SyncOutboxEntry[]>;
+  put(entry: SyncOutboxEntry): Promise<void>;
+  /** Sans effet si l'entrée a été retirée entre-temps. */
+  update(id: string, changes: Partial<SyncOutboxEntry>): Promise<void>;
+  remove(id: string): Promise<void>;
 }
 
-/** In-memory storage (tests / server-side fallback). */
+function ownEntries(entries: SyncOutboxEntry[], userId: string): SyncOutboxEntry[] {
+  return entries
+    .filter((entry) => entry.userId === userId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
 export class MemorySyncStorage implements SyncStorage {
-  private outbox = new Map<string, SyncOutboxEntry>();
-  private conflicts: SyncConflict[] = [];
+  private entries = new Map<string, SyncOutboxEntry>();
 
-  async listOutbox(): Promise<SyncOutboxEntry[]> {
-    return [...this.outbox.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  async list(userId: string): Promise<SyncOutboxEntry[]> {
+    return ownEntries([...this.entries.values()], userId);
   }
 
-  async putOutbox(entry: SyncOutboxEntry): Promise<void> {
-    // Idempotent: same id is replaced, never duplicated.
-    this.outbox.set(entry.id, entry);
+  async put(entry: SyncOutboxEntry): Promise<void> {
+    this.entries.set(entry.id, entry);
   }
 
-  async removeOutbox(id: string): Promise<void> {
-    this.outbox.delete(id);
+  async update(id: string, changes: Partial<SyncOutboxEntry>): Promise<void> {
+    const entry = this.entries.get(id);
+    if (entry) this.entries.set(id, { ...entry, ...changes });
   }
 
-  pendingCount(): Promise<number> {
-    return Promise.resolve(this.outbox.size);
-  }
-
-  async listConflicts(): Promise<SyncConflict[]> {
-    return [...this.conflicts];
-  }
-
-  async addConflict(conflict: SyncConflict): Promise<void> {
-    this.conflicts.push(conflict);
-  }
-
-  async clear(): Promise<void> {
-    this.outbox.clear();
-    this.conflicts = [];
+  async remove(id: string): Promise<void> {
+    this.entries.delete(id);
   }
 }
 
-/** Browser storage: IndexedDB (versioned DB, two object stores). */
-export class IndexedDBSyncStorage implements SyncStorage {
-  static readonly DB_NAME = 'brain-offline-sync';
-  static readonly DB_VERSION = 1;
-  static readonly OUTBOX = 'outbox';
-  static readonly CONFLICTS = 'conflicts';
+const DB_NAME = 'brain-offline-sync';
+const DB_VERSION = 2;
+const OUTBOX = 'outbox';
 
-  private dbPromise: Promise<IDBDatabase> | null = null;
+export class IndexedDBSyncStorage implements SyncStorage {
+  private connection: Promise<IDBDatabase> | null = null;
 
   private open(): Promise<IDBDatabase> {
-    if (this.dbPromise) return this.dbPromise;
-    if (typeof indexedDB === 'undefined') {
-      throw new Error('IndexedDB n’est pas disponible dans ce contexte.');
-    }
-    this.dbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open(IndexedDBSyncStorage.DB_NAME, IndexedDBSyncStorage.DB_VERSION);
+    this.connection ??= new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
       request.onupgradeneeded = () => {
         const db = request.result;
-        if (!db.objectStoreNames.contains(IndexedDBSyncStorage.OUTBOX)) {
-          db.createObjectStore(IndexedDBSyncStorage.OUTBOX, { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains(IndexedDBSyncStorage.CONFLICTS)) {
-          db.createObjectStore(IndexedDBSyncStorage.CONFLICTS, { keyPath: 'outboxEntryId' });
-        }
+        // La version 1 n'a jamais reçu d'entrée : rien à reprendre.
+        for (const name of [...db.objectStoreNames]) db.deleteObjectStore(name);
+        db.createObjectStore(OUTBOX, { keyPath: 'id' });
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const db = request.result;
+        // Laisse une version plus récente de l'application, ouverte ailleurs, migrer la base.
+        db.onversionchange = () => {
+          db.close();
+          this.connection = null;
+        };
+        resolve(db);
+      };
       request.onerror = () => reject(request.error ?? new Error('IndexedDB indisponible.'));
+    }).catch((error: unknown) => {
+      this.connection = null;
+      throw error;
     });
-    return this.dbPromise;
+    return this.connection;
   }
 
-  private async request<T>(
-    store: 'outbox' | 'conflicts',
+  /** Se termine quand la transaction est validée : l'entrée est alors réellement sur le disque. */
+  private async run<T>(
     mode: IDBTransactionMode,
-    make: (tx: IDBTransaction) => IDBRequest<T>,
+    work: (store: IDBObjectStore) => IDBRequest<T>,
   ): Promise<T> {
     const db = await this.open();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction([store], mode);
-      const req = make(tx);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error('IndexedDB a échoué.'));
+      const transaction = db.transaction(OUTBOX, mode);
+      const request = work(transaction.objectStore(OUTBOX));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Écriture IndexedDB annulée.'));
     });
   }
 
-  async listOutbox(): Promise<SyncOutboxEntry[]> {
-    const items = await this.request<SyncOutboxEntry[]>('outbox', 'readonly', (tx) =>
-      tx.objectStore(IndexedDBSyncStorage.OUTBOX).getAll(),
-    );
-    return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  async list(userId: string): Promise<SyncOutboxEntry[]> {
+    const entries = await this.run<SyncOutboxEntry[]>('readonly', (store) => store.getAll());
+    return ownEntries(entries, userId);
   }
 
-  async putOutbox(entry: SyncOutboxEntry): Promise<void> {
-    await this.request('outbox', 'readwrite', (tx) =>
-      tx.objectStore(IndexedDBSyncStorage.OUTBOX).put(entry),
-    );
+  async put(entry: SyncOutboxEntry): Promise<void> {
+    await this.run('readwrite', (store) => store.put(entry));
   }
 
-  async removeOutbox(id: string): Promise<void> {
-    await this.request('outbox', 'readwrite', (tx) =>
-      tx.objectStore(IndexedDBSyncStorage.OUTBOX).delete(id),
-    );
+  async update(id: string, changes: Partial<SyncOutboxEntry>): Promise<void> {
+    await this.run<SyncOutboxEntry | undefined>('readwrite', (store) => {
+      const request = store.get(id) as IDBRequest<SyncOutboxEntry | undefined>;
+      request.onsuccess = () => {
+        if (request.result) store.put({ ...request.result, ...changes });
+      };
+      return request;
+    });
   }
 
-  async pendingCount(): Promise<number> {
-    return this.request<number>('outbox', 'readonly', (tx) =>
-      tx.objectStore(IndexedDBSyncStorage.OUTBOX).count(),
-    );
-  }
-
-  async listConflicts(): Promise<SyncConflict[]> {
-    return this.request<SyncConflict[]>('conflicts', 'readonly', (tx) =>
-      tx.objectStore(IndexedDBSyncStorage.CONFLICTS).getAll(),
-    );
-  }
-
-  async addConflict(conflict: SyncConflict): Promise<void> {
-    await this.request('conflicts', 'readwrite', (tx) =>
-      tx.objectStore(IndexedDBSyncStorage.CONFLICTS).put(conflict),
-    );
-  }
-
-  async clear(): Promise<void> {
-    await this.request('outbox', 'readwrite', (tx) =>
-      tx.objectStore(IndexedDBSyncStorage.OUTBOX).clear(),
-    );
-    await this.request('conflicts', 'readwrite', (tx) =>
-      tx.objectStore(IndexedDBSyncStorage.CONFLICTS).clear(),
-    );
+  async remove(id: string): Promise<void> {
+    await this.run('readwrite', (store) => store.delete(id));
   }
 }
 
-/** Choose the best available storage for the current context. */
-export function createSyncStorage(): SyncStorage {
-  if (typeof indexedDB !== 'undefined') {
-    return new IndexedDBSyncStorage();
-  }
-  return new MemorySyncStorage();
-}
+let sharedStorage: SyncStorage | undefined;
 
-let singletonStorage: SyncStorage | undefined;
-
-/** Process-wide storage singleton (one IndexedDB connection). */
+/** Stockage du navigateur. Ses méthodes échouent si IndexedDB est indisponible. */
 export function getSyncStorage(): SyncStorage {
-  if (!singletonStorage) singletonStorage = createSyncStorage();
-  return singletonStorage;
-}
-
-/** Test helper: reset the singleton (not used in production). */
-export function _resetSyncStorageForTests(): void {
-  singletonStorage = undefined;
+  sharedStorage ??= new IndexedDBSyncStorage();
+  return sharedStorage;
 }

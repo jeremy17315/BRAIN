@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import type { AuthResponse } from '@brain/shared';
-import { proxy } from './proxy';
+import { config, proxy } from './proxy';
 
 function accessToken(expiresAt: number): string {
   const payload = Buffer.from(JSON.stringify({ exp: expiresAt })).toString('base64url');
@@ -134,5 +135,47 @@ describe('proxy authentification', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('set-cookie')).toBeNull();
+  });
+
+  describe('relais des modifications hors ligne', () => {
+    const replay = (cookie: string) =>
+      proxy(
+        new NextRequest('http://localhost:3000/api/v1/tasks', {
+          method: 'POST',
+          headers: { cookie },
+        }),
+      );
+
+    it('renouvelle la session avant le rejeu', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(refreshResponse()));
+      const response = await replay('brain_refresh=relay-refresh');
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('set-cookie')).toContain('brain_access=new-access');
+    });
+
+    it('répond 401 et non par une redirection quand la session est terminée', async () => {
+      const response = await replay('');
+
+      expect(response.status).toBe(401);
+      expect(response.headers.get('location')).toBeNull();
+    });
+
+    it('répond 503 sans toucher aux cookies quand l’API est indisponible', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
+      const response = await replay('brain_refresh=still-valid-relay');
+
+      expect(response.status).toBe(503);
+      expect(response.headers.get('set-cookie')).toBeNull();
+    });
+
+    it('couvre tout le relais sauf la connexion', () => {
+      const covered = (path: string) =>
+        unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: path });
+
+      expect(covered('/api/v1/tasks')).toBe(true);
+      expect(covered('/api/v1/calendar/events/e1')).toBe(true);
+      expect(covered('/api/v1/auth/login')).toBe(false);
+    });
   });
 });

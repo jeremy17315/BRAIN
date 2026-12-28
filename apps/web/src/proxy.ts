@@ -81,12 +81,19 @@ function refreshSession(refreshToken: string, incoming: Headers): Promise<Refres
   return pending;
 }
 
+/** Rejeu d'une modification hors ligne : `fetch` attend un statut, pas la page de connexion. */
+function isRelay(request: NextRequest): boolean {
+  return request.nextUrl.pathname.startsWith('/api/v1/');
+}
+
 function loginRedirect(request: NextRequest): NextResponse {
   return NextResponse.redirect(new URL('/login', request.url));
 }
 
 function endSession(request: NextRequest): NextResponse {
-  const response = loginRedirect(request);
+  const response = isRelay(request)
+    ? NextResponse.json({ message: 'Session expirée.' }, { status: 401 })
+    : loginRedirect(request);
   response.cookies.set({ name: AUTH_ACCESS_COOKIE, value: '', path: '/', maxAge: 0 });
   response.cookies.set({
     name: AUTH_REFRESH_COOKIE,
@@ -132,7 +139,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return response;
   } catch {
     // API indisponible : les cookies sont conservés, la session reste valable à son retour.
-    return loginRedirect(request);
+    return isRelay(request)
+      ? NextResponse.json({ message: 'API indisponible. Réessayez plus tard.' }, { status: 503 })
+      : loginRedirect(request);
   }
 }
 
@@ -153,5 +162,7 @@ export const config = {
     '/search/:path*',
     '/activities/:path*',
     '/api/attachments/:id/download',
+    // Tout le relais sauf la connexion, qui n'a pas encore de session.
+    '/api/v1/((?!auth/).*)',
   ],
 };

@@ -54,3 +54,22 @@ export function formatBudget(value: number | null): string {
   }
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(value);
 }
+
+interface ProjectOption {
+  id: string;
+  name: string;
+}
+
+/**
+ * Projets proposés dans un formulaire, plus ceux déjà liés : un projet archivé
+ * est absent de la liste, et enregistrer le formulaire effacerait sinon le lien.
+ */
+export function withLinkedProjects(
+  projects: ProjectOption[],
+  linked: ProjectOption | ProjectOption[] | null | undefined,
+): ProjectOption[] {
+  const missing = [linked ?? []]
+    .flat()
+    .filter((project) => !projects.some((candidate) => candidate.id === project.id));
+  return [...projects, ...missing];
+}

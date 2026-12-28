@@ -6,6 +6,7 @@ import { ConfirmAction } from '@/components/content/confirm-action';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate, ideaStatusLabels, priorityLabels } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 
 export function IdeaCard({ idea }: { idea: Idea }) {
   const archived = idea.status === 'ARCHIVED';
@@ -54,6 +55,13 @@ export function IdeaCard({ idea }: { idea: Idea }) {
         <div className="flex gap-2">
           <ConfirmAction
             action={ideaLifecycleAction.bind(null, idea.id, archived ? 'restore' : 'archive')}
+            operation={lifecycleOperation(
+              'idea',
+              idea.id,
+              archived ? 'restore' : 'archive',
+              idea.title,
+            )}
+            version={idea.version}
             variant="ghost"
             size="xs"
           >

@@ -8,6 +8,7 @@ import type { Paginated, Resource } from '@brain/shared';
 import { Prisma, ResourceType } from '@prisma/client';
 import { CategoriesService } from '../categories/categories.service.js';
 import { ActivitiesService } from '../activities/activities.service.js';
+import { assertVersion, versionFilter } from '../common/versioning.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import type {
@@ -119,6 +120,7 @@ export class ResourcesService {
     userId: string,
     id: string,
     dto: UpdateResourceDto,
+    expectedVersion?: number,
   ): Promise<Resource> {
     const current = await this.prisma.resource.findFirst({
       where: { id, userId, deletedAt: null },
@@ -126,19 +128,21 @@ export class ResourcesService {
     if (!current) {
       throw new NotFoundException('Ressource introuvable.');
     }
+    assertVersion(current.version, expectedVersion);
     const type = dto.type ?? current.type;
     this.assertUrlRequired(type, dto.url === undefined ? current.url : dto.url);
     if (dto.categoryId !== undefined) {
       await this.categories.assertOwned(userId, dto.categoryId);
     }
-    if (dto.projectId !== undefined) {
+    // Un lien inchangé reste accepté même si le projet a été supprimé depuis.
+    if (dto.projectId !== undefined && dto.projectId !== current.projectId) {
       await this.projects.assertOwned(userId, dto.projectId);
     }
     if (Object.keys(dto).length === 0) {
       throw new BadRequestException('Aucune modification fournie.');
     }
     await this.prisma.resource.update({
-      where: { id },
+      where: { id, ...versionFilter(expectedVersion) },
       data: {
         type: dto.type,
         title: dto.title?.trim(),
@@ -199,15 +203,20 @@ export class ResourcesService {
     return result;
   }
 
-  async remove(userId: string, id: string): Promise<void> {
+  async remove(
+    userId: string,
+    id: string,
+    expectedVersion?: number,
+  ): Promise<void> {
     const resource = await this.prisma.resource.findFirst({
       where: { id, userId, deletedAt: null },
     });
     if (!resource) {
       throw new NotFoundException('Ressource introuvable.');
     }
+    assertVersion(resource.version, expectedVersion);
     await this.prisma.resource.update({
-      where: { id },
+      where: { id, ...versionFilter(expectedVersion) },
       data: {
         deletedAt: new Date(),
         archivedAt: new Date(),

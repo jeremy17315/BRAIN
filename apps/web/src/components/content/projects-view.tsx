@@ -84,7 +84,7 @@ export function ProjectsView({ projects, view }: { projects: Project[]; view: Pr
                       <span>{priorityLabels[project.priority]}</span>
                       <span>{project.progress}%</span>
                     </div>
-                    <ProjectStatusSelect id={project.id} status={project.status} />
+                    <ProjectStatusSelect project={project} />
                   </article>
                 ))}
                 {items.length === 0 ? (

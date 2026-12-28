@@ -7,7 +7,8 @@
 - Les tests utilisent Vitest (`vi.fn()`, pas Jest).
 - `src/main.ts` configure le préfixe `api/v1`, Helmet, CORS, la validation et Swagger (`/docs`).
 - `PrismaService` est global et constitue le seul point d'accès Prisma.
-- Les phases 2 à 5 couvrent authentification, contenus, productivité, dashboard, recherche et activités ; PWA et mobile restent exclus.
+- Les phases 2 à 6 couvrent authentification, contenus, productivité, dashboard, recherche, activités et synchronisation hors ligne ; le mobile reste exclu.
+- `Idempotency-Key` et `If-Match` sont décrits dans `docs/pwa-sync.md`. Toute nouvelle modification de ressource versionnée doit vérifier `expectedVersion` (`src/common/versioning.ts`).
 
 ## Conventions
 

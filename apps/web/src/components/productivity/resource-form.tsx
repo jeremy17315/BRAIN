@@ -1,14 +1,15 @@
 'use client';
 
-import { useActionState } from 'react';
 import type { Category, Project, Resource } from '@brain/shared';
 import { saveResourceAction } from '@/app/(protected)/knowledge-actions';
 import { ActionFeedback } from '@/components/auth/action-feedback';
+import { useSyncedForm } from '@/components/sync/use-synced-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { initialActionState } from '@/lib/form-state';
+import { withLinkedProjects } from '@/lib/content';
+import { resourceFields, saveResourceOperation } from '@/lib/operations';
 
 const selectClass =
   'h-9 w-full rounded-lg border border-input bg-white px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -31,9 +32,14 @@ export function ResourceForm({
   categories: Category[];
   projects: Project[];
 }) {
-  const [state, formAction, pending] = useActionState(saveResourceAction, initialActionState);
+  const { state, pending, formProps } = useSyncedForm({
+    action: saveResourceAction,
+    operation: saveResourceOperation,
+    fields: resource ? resourceFields(resource) : undefined,
+    version: resource?.version,
+  });
   return (
-    <form action={formAction} className="space-y-5">
+    <form {...formProps} className="space-y-5">
       {resource ? <input type="hidden" name="id" value={resource.id} /> : null}
       <ActionFeedback state={state} />
       <div className="grid gap-5 sm:grid-cols-2">
@@ -106,7 +112,7 @@ export function ResourceForm({
             className={selectClass}
           >
             <option value="">Aucun</option>
-            {projects.map((project) => (
+            {withLinkedProjects(projects, resource?.project).map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}
               </option>

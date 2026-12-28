@@ -7,6 +7,7 @@ import { ReminderForm } from '@/components/productivity/reminder-form';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 import { getCalendarEvents, getProjects, getReminders, getTasks } from '@/lib/content-api';
 
 export default async function RemindersPage() {
@@ -73,6 +74,12 @@ export default async function RemindersPage() {
                   <Badge variant="outline">{reminder.status}</Badge>
                   <ConfirmAction
                     action={deleteReminderAction.bind(null, reminder.id)}
+                    operation={lifecycleOperation(
+                      'reminder',
+                      reminder.id,
+                      'delete',
+                      reminder.title,
+                    )}
                     variant="ghost"
                     size="xs"
                     confirmation="Annuler ce rappel ?"

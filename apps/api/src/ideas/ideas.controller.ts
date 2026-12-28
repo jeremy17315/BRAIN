@@ -14,6 +14,7 @@ import {
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import type { Idea, Paginated, Project, UserProfile } from '@brain/shared';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { ExpectedVersion } from '../common/decorators/expected-version.decorator.js';
 import {
   CreateIdeaDto,
   ListIdeasQueryDto,
@@ -57,8 +58,9 @@ export class IdeasController {
     @CurrentUser() user: UserProfile,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateIdeaDto,
+    @ExpectedVersion() expectedVersion?: number,
   ): Promise<Idea> {
-    return this.ideas.update(user.id, id, dto);
+    return this.ideas.update(user.id, id, dto, expectedVersion);
   }
 
   @Post(':id/archive')
@@ -92,7 +94,8 @@ export class IdeasController {
   remove(
     @CurrentUser() user: UserProfile,
     @Param('id', ParseUUIDPipe) id: string,
+    @ExpectedVersion() expectedVersion?: number,
   ): Promise<void> {
-    return this.ideas.remove(user.id, id);
+    return this.ideas.remove(user.id, id, expectedVersion);
   }
 }

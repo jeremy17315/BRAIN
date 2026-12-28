@@ -14,6 +14,7 @@ import {
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import type { Paginated, SubTask, Task, UserProfile } from '@brain/shared';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { ExpectedVersion } from '../common/decorators/expected-version.decorator.js';
 import {
   CreateSubTaskDto,
   CreateTaskDto,
@@ -58,8 +59,9 @@ export class TasksController {
     @CurrentUser() user: UserProfile,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTaskDto,
+    @ExpectedVersion() expectedVersion?: number,
   ): Promise<Task> {
-    return this.tasks.update(user.id, id, dto);
+    return this.tasks.update(user.id, id, dto, expectedVersion);
   }
 
   @Delete(':id')
@@ -68,8 +70,9 @@ export class TasksController {
   remove(
     @CurrentUser() user: UserProfile,
     @Param('id', ParseUUIDPipe) id: string,
+    @ExpectedVersion() expectedVersion?: number,
   ): Promise<void> {
-    return this.tasks.remove(user.id, id);
+    return this.tasks.remove(user.id, id, expectedVersion);
   }
 
   @Post(':taskId/subtasks')

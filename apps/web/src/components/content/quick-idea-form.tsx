@@ -1,26 +1,22 @@
 'use client';
 
-import { useActionState, useEffect, useRef } from 'react';
 import { Lightbulb } from 'lucide-react';
 import { quickCreateIdeaAction } from '@/app/(protected)/content-actions';
 import { ActionFeedback } from '@/components/auth/action-feedback';
+import { useSyncedForm } from '@/components/sync/use-synced-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { initialActionState } from '@/lib/form-state';
+import { quickIdeaOperation } from '@/lib/operations';
 
 export function QuickIdeaForm() {
-  const [state, formAction, pending] = useActionState(quickCreateIdeaAction, initialActionState);
-  const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (state.status === 'success') {
-      formRef.current?.reset();
-    }
-  }, [state]);
+  const { state, pending, formProps } = useSyncedForm({
+    action: quickCreateIdeaAction,
+    operation: quickIdeaOperation,
+  });
 
   return (
     <div className="space-y-3">
-      <form ref={formRef} action={formAction} className="flex flex-col gap-3 sm:flex-row">
+      <form {...formProps} className="flex flex-col gap-3 sm:flex-row">
         <Input
           name="title"
           aria-label="Titre de la nouvelle idée"

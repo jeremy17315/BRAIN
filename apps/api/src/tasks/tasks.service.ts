@@ -10,6 +10,7 @@ import {
   assertCoherentDates,
   toDateUpdate,
 } from '../common/validation/dates.js';
+import { assertVersion, versionFilter } from '../common/versioning.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ActivitiesService } from '../activities/activities.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
@@ -146,14 +147,21 @@ export class TasksService {
     return result;
   }
 
-  async update(userId: string, id: string, dto: UpdateTaskDto): Promise<Task> {
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateTaskDto,
+    expectedVersion?: number,
+  ): Promise<Task> {
     const current = await this.prisma.task.findFirst({
       where: { id, userId, deletedAt: null },
     });
     if (!current) {
       throw new NotFoundException('Tâche introuvable.');
     }
-    if (dto.projectId !== undefined) {
+    assertVersion(current.version, expectedVersion);
+    // Un lien inchangé reste accepté même si le projet a été supprimé depuis.
+    if (dto.projectId !== undefined && dto.projectId !== current.projectId) {
       await this.projects.assertOwned(userId, dto.projectId);
     }
     assertCoherentDates(
@@ -167,7 +175,7 @@ export class TasksService {
 
     await this.prisma.$transaction(async (transaction) => {
       await transaction.task.update({
-        where: { id },
+        where: { id, ...versionFilter(expectedVersion) },
         data: {
           ...scalar,
           startDate: toDateUpdate(dto.startDate),
@@ -201,15 +209,20 @@ export class TasksService {
     return result;
   }
 
-  async remove(userId: string, id: string): Promise<void> {
+  async remove(
+    userId: string,
+    id: string,
+    expectedVersion?: number,
+  ): Promise<void> {
     const task = await this.prisma.task.findFirst({
       where: { id, userId, deletedAt: null },
     });
     if (!task) {
       throw new NotFoundException('Tâche introuvable.');
     }
+    assertVersion(task.version, expectedVersion);
     await this.prisma.task.update({
-      where: { id },
+      where: { id, ...versionFilter(expectedVersion) },
       data: { deletedAt: new Date(), version: { increment: 1 } },
     });
     await this.activities?.record(userId, 'TASK', id, 'task.deleted', {

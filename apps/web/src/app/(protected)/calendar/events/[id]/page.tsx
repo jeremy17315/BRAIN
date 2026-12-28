@@ -5,6 +5,7 @@ import { ConfirmAction } from '@/components/content/confirm-action';
 import { CalendarEventForm } from '@/components/productivity/calendar-event-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 import { getCalendarEvent, getCategories, getProjects } from '@/lib/content-api';
 
 export default async function CalendarEventDetailPage({
@@ -31,6 +32,8 @@ export default async function CalendarEventDetailPage({
         </div>
         <ConfirmAction
           action={deleteCalendarEventAction.bind(null, event.id)}
+          operation={lifecycleOperation('calendarEvent', event.id, 'delete', event.title)}
+          version={event.version}
           variant="destructive"
           confirmation="Supprimer cet événement ?"
         >

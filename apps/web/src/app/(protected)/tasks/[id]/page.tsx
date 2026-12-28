@@ -8,6 +8,7 @@ import { TaskForm } from '@/components/productivity/task-form';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate, priorityLabels } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 import { getProjects, getTask } from '@/lib/content-api';
 
 export default async function TaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -40,6 +41,8 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
         </div>
         <ConfirmAction
           action={deleteTaskAction.bind(null, task.id)}
+          operation={lifecycleOperation('task', task.id, 'delete', task.title)}
+          version={task.version}
           variant="destructive"
           confirmation="Supprimer cette tâche et son association au projet ?"
         >

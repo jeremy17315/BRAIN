@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { logoutAction } from '@/app/(protected)/actions';
 import { AvatarFallback } from '@/components/auth/avatar-fallback';
+import { useSync } from '@/components/sync/sync-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -70,6 +71,7 @@ function Brand({ onNavigate }: { onNavigate?: () => void }) {
 
 function SidebarContent({ user, onNavigate }: { user: SidebarUser; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { entries } = useSync();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
@@ -127,7 +129,19 @@ function SidebarContent({ user, onNavigate }: { user: SidebarUser; onNavigate?: 
             <span className="block truncate text-xs text-slate-500">{user.email}</span>
           </span>
         </Link>
-        <form action={logoutAction}>
+        <form
+          action={logoutAction}
+          onSubmit={(event) => {
+            if (
+              entries.length > 0 &&
+              !window.confirm(
+                'Des modifications ne sont pas encore envoyées. Elles resteront sur cet appareil jusqu’à votre prochaine connexion. Se déconnecter ?',
+              )
+            ) {
+              event.preventDefault();
+            }
+          }}
+        >
           <Button variant="ghost" size="icon" type="submit" aria-label="Se déconnecter">
             <LogOut />
           </Button>

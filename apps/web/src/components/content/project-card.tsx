@@ -6,6 +6,7 @@ import { ConfirmAction } from '@/components/content/confirm-action';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate, priorityLabels, projectStatusLabels } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 
 export function ProjectCard({ project }: { project: Project }) {
   const archived = project.status === 'ARCHIVED';
@@ -69,6 +70,8 @@ export function ProjectCard({ project }: { project: Project }) {
         <div className="flex gap-1">
           <ConfirmAction
             action={projectLifecycleAction.bind(null, project.id, 'duplicate')}
+            operation={lifecycleOperation('project', project.id, 'duplicate', project.name)}
+            version={project.version}
             variant="ghost"
             size="xs"
           >
@@ -76,6 +79,13 @@ export function ProjectCard({ project }: { project: Project }) {
           </ConfirmAction>
           <ConfirmAction
             action={projectLifecycleAction.bind(null, project.id, archived ? 'restore' : 'archive')}
+            operation={lifecycleOperation(
+              'project',
+              project.id,
+              archived ? 'restore' : 'archive',
+              project.name,
+            )}
+            version={project.version}
             variant="ghost"
             size="xs"
           >

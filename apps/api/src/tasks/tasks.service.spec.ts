@@ -118,6 +118,21 @@ describe('TasksService', () => {
     );
   });
 
+  it('ne revérifie pas un projet déjà associé', async () => {
+    const linked = { ...task, projectId: 'project-supprime' };
+    prisma.task.findFirst.mockResolvedValue(linked);
+    prisma.task.update.mockResolvedValue(linked);
+
+    await service.update('owner-id', task.id, {
+      title: 'Nouveau titre',
+      projectId: 'project-supprime',
+    });
+    expect(projects.assertOwned).not.toHaveBeenCalled();
+
+    await service.update('owner-id', task.id, { projectId: 'project-2' });
+    expect(projects.assertOwned).toHaveBeenCalledWith('owner-id', 'project-2');
+  });
+
   it('refuse une sous-tâche sur une tâche inaccessible', async () => {
     prisma.task.findFirst.mockResolvedValue(null);
 

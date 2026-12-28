@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 import { getCategories, getProjects, getResource } from '@/lib/content-api';
 
 export default async function ResourceDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -46,12 +47,21 @@ export default async function ResourceDetailPage({ params }: { params: Promise<{
               resource.id,
               archived ? 'restore' : 'archive',
             )}
+            operation={lifecycleOperation(
+              'resource',
+              resource.id,
+              archived ? 'restore' : 'archive',
+              resource.title,
+            )}
+            version={resource.version}
           >
             {archived ? <RotateCcw /> : <Archive />}
             {archived ? 'Restaurer' : 'Archiver'}
           </ConfirmAction>
           <ConfirmAction
             action={resourceLifecycleAction.bind(null, resource.id, 'delete')}
+            operation={lifecycleOperation('resource', resource.id, 'delete', resource.title)}
+            version={resource.version}
             variant="destructive"
             confirmation="Supprimer cette ressource et ses fichiers ?"
           >

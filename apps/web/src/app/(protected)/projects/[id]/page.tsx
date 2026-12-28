@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatBudget, formatDate, priorityLabels, projectStatusLabels } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 import { getCategories, getProject, getTasks } from '@/lib/content-api';
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -38,16 +39,29 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ConfirmAction action={projectLifecycleAction.bind(null, project.id, 'duplicate')}>
+          <ConfirmAction
+            action={projectLifecycleAction.bind(null, project.id, 'duplicate')}
+            operation={lifecycleOperation('project', project.id, 'duplicate', project.name)}
+            version={project.version}
+          >
             <Copy /> Dupliquer
           </ConfirmAction>
           <ConfirmAction
             action={projectLifecycleAction.bind(null, project.id, archived ? 'restore' : 'archive')}
+            operation={lifecycleOperation(
+              'project',
+              project.id,
+              archived ? 'restore' : 'archive',
+              project.name,
+            )}
+            version={project.version}
           >
             {archived ? <RotateCcw /> : <Archive />} {archived ? 'Restaurer' : 'Archiver'}
           </ConfirmAction>
           <ConfirmAction
             action={projectLifecycleAction.bind(null, project.id, 'delete')}
+            operation={lifecycleOperation('project', project.id, 'delete', project.name)}
+            version={project.version}
             confirmation="Supprimer ce projet de vos listes ? Les relations avec l’idée et les données associées seront conservées."
             variant="destructive"
           >

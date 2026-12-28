@@ -1,96 +1,98 @@
 # Phase 6 — PWA et synchronisation hors ligne
 
-Document de conception du socle PWA/sync livré en phase 6 (présentement : socle + tests).
+BRAIN reste utilisable sans connexion : les pages déjà vues s'ouvrent depuis le
+cache, et les modifications sont gardées sur l'appareil puis envoyées dans
+l'ordre au retour du réseau, sans doublon et sans écraser ce qui a changé
+ailleurs.
 
-## Objectif
+## Parcours d'une modification
 
-Rendre l'application résiliente hors ligne : installable en PWA, documents
-servis depuis le cache, mutations reportées dans une file d'attente
-**idempotente**, puis **rejouées** dès que le réseau revient — avec
-détection explicite des conflits de version.
+1. Un formulaire (`useSyncedForm`) ou un bouton (`useSyncedAction`) appelle sa
+   Server Action, avec une clé d'idempotence créée par le navigateur.
+2. Si le serveur est injoignable, la même modification entre dans la file
+   d'attente avec **la même clé** : si le serveur l'avait en fait reçue, le rejeu
+   ne l'appliquera pas une seconde fois.
+3. La file est rejouée au retour du réseau, à l'ouverture d'une page, au retour
+   sur l'onglet, puis toutes les 30 secondes tant qu'il reste des entrées.
+4. `SyncPanel` montre ce qui attend, ce qui a été refusé et les conflits.
 
-## Architecture retenue
+Les Server Actions et la file construisent leurs requêtes avec les mêmes
+fonctions (`apps/web/src/lib/operations.ts`). Les dates y sont lues en UTC,
+comme elles sont affichées, quel que soit le fuseau de l'appareil.
 
-### Service worker (`apps/web/public/sw.js`)
+## File d'attente (`apps/web/src/lib/sync/`)
 
-- Assets statiques (`/_next/static/*`, icônes, manifest) : **cache-first**.
-- Documents/navigations : **network-first**, fallback cache, puis
-  `/offline.html` en dernier recours.
-- `/api/*` : **jamais mis en cache** (toujours réseau).
-- Version du cache contenue dans `VERSION` ; les entrées périmées sont
-  purgées à l'activation.
-- Les documents en cache contiennent des données privées : la page de
-  connexion supprime tous les caches `brain-documents-*`
-  (`src/lib/offline-cache.ts`), donc après une déconnexion ou une session
-  expirée.
+- `store.ts` : base IndexedDB `brain-offline-sync`. Chaque entrée appartient à un
+  compte (`userId`) et n'est ni montrée ni envoyée sous un autre.
+- `flush.ts` : rejoue une entrée à la fois, de la plus ancienne à la plus
+  récente, un seul onglet à la fois (`navigator.locks`).
+- `conflicts.ts` : enchaînement des versions et choix de l'utilisateur.
+- `changes.ts` : ne garde que les champs modifiés, et les décrit à l'écran.
+- `offline-pages.ts` : met en cache les pages visitées par les liens et les pages
+  de création (idée, tâche, projet, note).
 
-### Manifest (`apps/web/public/manifest.webmanifest`)
+| Réponse au rejeu                              | Effet                                          |
+| --------------------------------------------- | ---------------------------------------------- |
+| 2xx, ou 404 sur une suppression               | Entrée retirée                                 |
+| 409 `VERSION_CONFLICT`                        | Entrée conservée, l'utilisateur tranche        |
+| Autre 4xx                                     | Entrée conservée, refus affiché avec son motif |
+| 401, ou 403 `SYNC_USER_MISMATCH`              | Rejeu suspendu jusqu'à la reconnexion          |
+| 408, 425, 429, 5xx, réponse non JSON, coupure | Rejeu interrompu, nouvel essai automatique     |
 
-PWA installable (`standalone`, theme `#111c3d`, icon `/icon.svg`).
+Une entrée ne quitte donc la file que si le serveur confirme l'avoir appliquée,
+ou si l'utilisateur l'abandonne.
 
-### Outbox hors ligne (`apps/web/src/lib/sync/`)
+## Garanties de l'API
 
-- `store.ts` — interface `SyncStorage` (list/put/remove/count des entrées,
-  liste des conflits) avec deux implémentations :
-  - `IndexedDBSyncStorage` (navigateur, bases `brain-offline-sync`,
-    stores `outbox` et `conflicts`) ;
-  - `MemorySyncStorage` (tests / fallback Node).
-- `outbox.ts` — construction des entrées (`buildOutboxEntry`) avec
-  garde d'idempotence : l'`id` de l'entrée **est** la clé
-  `Idempotency-Key`. Re-enqueue = remplacement, jamais de doublon.
-- `flush.ts` — `flushOutbox()` rejoue les entrées **ancienne d'abord** :
-  - en-têtes `Idempotency-Key` + `If-Match: <expectedVersion>` quand requis ;
-  - succès (2xx) → entrée supprimée ;
-  - `409` → conflit enregistré (`SyncConflict` dans le store) et entrée
-    retirée (ne peut pas être rejouée telle quelle) ;
-  - autre erreur ou panne réseau → entrée conservée pour réessai ;
-  - la fonction **ne throw jamais** — l'outbox ne casse jamais le caller.
-- `index.ts` — barrel d'exports + singleton `getSyncStorage()`.
+- **`Idempotency-Key`** (`apps/api/src/idempotency/`) : la clé est réservée dans
+  la table `IdempotencyRecord` avant l'exécution, son unicité départage deux
+  requêtes simultanées. Un rejeu reçoit `{ id, version }`, sans le contenu : il
+  survivrait sinon à une suppression définitive. Une requête échouée libère sa
+  clé. Les enregistrements sont gardés 30 jours. Une requête interrompue par un
+  arrêt de l'API est reprise après 2 minutes ; si l'arrêt a eu lieu entre
+  l'écriture et son enregistrement, elle peut être appliquée deux fois.
+- **`If-Match`** : version connue du client, vérifiée à la modification et à la
+  suppression des idées, projets, tâches, notes, objectifs, ressources et
+  événements. La condition est aussi dans le `UPDATE`, donc deux écritures
+  simultanées ne peuvent pas passer toutes les deux.
+- **`X-Sync-User`** : compte auteur de la modification. L'API refuse le rejeu si
+  la session ouverte est celle d'un autre compte.
 
-### Proxy BFF (`apps/web/src/app/api/v1/[...path]/route.ts`)
+Les catégories, rappels et sous-tâches n'ont pas cette vérification : la dernière
+modification envoyée l'emporte.
 
-Les rejeux hors ligne passent par des appels **same-origin** vers
-`/api/v1/*` (le BFF Next transmet les cookies et les en-têtes
-`If-Match`/`Idempotency-Key` à l'API), plutôt qu'un appel direct depuis le
-navigateur vers le port de l'API (CORS, erreurs de cookies).
+## Relais (`apps/web/src/app/api/v1/[...path]/route.ts`)
 
-Seules les ressources synchronisables sont relayées ; tout autre chemin répond
-`404`. `/auth/*` ne doit jamais être ajouté : sa réponse contient les tokens.
+Les rejeux passent par des appels same-origin vers `/api/v1/*`. Seules les
+ressources synchronisables sont relayées ; tout autre chemin répond `404`.
+`/auth/*` ne doit jamais être ajouté : sa réponse contient les tokens.
+`src/proxy.ts` renouvelle la session avant le relais, et répond `401` ou `503` en
+JSON au lieu de rediriger.
 
-### Détection de conflits de version (API)
+## Service worker (`apps/web/public/sw.js`)
 
-La mock API valide `If-Match` / `expectedVersion` contre la version stockée
-et répond `409` avec `{ serverVersion, expectedVersion }`. Le schéma (`version` par ressource) sert de fondement optimiste.
+- Fichiers statiques : cache d'abord. Pages : réseau d'abord, puis cache, puis
+  `/offline.html`. `/api/*` : jamais en cache.
+- Les pages en cache contiennent des données privées : la page de connexion
+  supprime tous les caches `brain-documents-*` (`src/lib/offline-cache.ts`).
+- Le service worker n'existe qu'en production et demande HTTPS ou `localhost`.
 
-### Comportement utilisateur
+## Limites
 
-- `OfflineBanner` (client) prévient que les modifications faites hors ligne
-  ne sont pas enregistrées, affiche le nombre d'entrées en attente et le
-  nombre de conflits ; rejoue automatiquement sur l'événement `online`.
-- `SwRegistration` (client) enregistre le service worker au montage.
+- Demandent une connexion : transformer une idée en projet, ajouter ou supprimer
+  un fichier, suppression définitive, profil, mot de passe, recherche.
+- Un élément créé hors ligne n'apparaît dans les listes qu'une fois envoyé. D'ici
+  là, il est visible et annulable dans le panneau de synchronisation.
+- Les listes consultées hors ligne montrent l'état de la dernière visite.
+- À la déconnexion, les modifications non envoyées restent sur l'appareil, en
+  clair dans IndexedDB, jusqu'à la prochaine connexion du même compte. BRAIN
+  demande une confirmation dans ce cas.
+- La table `SyncOperation`, prévue à la conception, n'est pas utilisée.
 
-## Comment tester
+## Tester
 
-- Tests unitaires (`apps/web/src/lib/sync/*.test.ts`, vitest) :
-  idempotence, ordre des entrées, headers de version, déclenchement des
-  conflits 409, conservation des entrées en échec/panne réseau.
-- En dev : `Next` sur 3001 + mock sur 3002 ; l'onglet hors ligne
-  (DevTools → Offline) affiche la bannière et la file se rejoue au retour
-  du réseau.
-
-## Limites / suites prévues
-
-- L'outbox est **appliqué par le client** — les Server Actions
-  existantes ne passent pas encore par la couche sync (intégration
-  progressive par ressource ; l'infrastructure est prête). Une action faite
-  hors ligne échoue donc et n'est pas rejouée.
-- L'API réelle ignore encore `Idempotency-Key` et `If-Match` : seule la mock
-  API détecte les conflits. À implémenter avant de brancher l'outbox, sinon
-  un rejeu peut créer un doublon.
-- Les conflits sont visibles dans la bannière ; une résolution manuelle
-  dédiée (UI de conflit) n'est pas encore livrée.
-- Dupliquer/transformer/supprimer via l'outbox partagent les invariants
-  (idempotence + versions), mais les effets compensatoires détaillés
-  (ex. suppression définitive) restent à traiter par métier.
-- Pas de mode offline-first complet (miroir IndexedDB des lectures) en
-  phase 6 : seules les mutations sont reportées.
+- Tests : `apps/web/src/lib/sync/*.test.ts`, `apps/web/src/lib/operations.test.ts`,
+  `apps/api/src/idempotency/*.spec.ts`, `apps/api/test/sync.e2e-spec.ts`.
+- À la main, sur une version de production : ouvrir une tâche, arrêter le serveur
+  web, modifier la tâche, recharger la page, puis relancer le serveur. Pour un
+  conflit, modifier la même tâche depuis un autre navigateur pendant la coupure.

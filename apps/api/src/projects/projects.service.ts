@@ -12,6 +12,7 @@ import {
   assertCoherentDates,
   toDateUpdate,
 } from '../common/validation/dates.js';
+import { assertVersion, versionFilter } from '../common/versioning.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TagsService } from '../tags/tags.service.js';
 import type {
@@ -171,14 +172,22 @@ export class ProjectsService {
     userId: string,
     id: string,
     dto: UpdateProjectDto,
+    expectedVersion?: number,
   ): Promise<Project> {
     const current = await this.prisma.project.findFirst({
       where: { id, userId, deletedAt: null },
-      select: { id: true, status: true, startDate: true, deadline: true },
+      select: {
+        id: true,
+        version: true,
+        status: true,
+        startDate: true,
+        deadline: true,
+      },
     });
     if (!current) {
       throw new NotFoundException('Projet introuvable.');
     }
+    assertVersion(current.version, expectedVersion);
     if (current.status === 'ARCHIVED' && dto.status) {
       throw new BadRequestException(
         'Restaurez le projet avant de modifier son statut.',
@@ -198,7 +207,7 @@ export class ProjectsService {
 
     await this.prisma.$transaction(async (transaction) => {
       await transaction.project.update({
-        where: { id },
+        where: { id, ...versionFilter(expectedVersion) },
         data: {
           ...scalar,
           startDate: toDateUpdate(dto.startDate),
@@ -323,15 +332,20 @@ export class ProjectsService {
     return result;
   }
 
-  async remove(userId: string, id: string): Promise<void> {
+  async remove(
+    userId: string,
+    id: string,
+    expectedVersion?: number,
+  ): Promise<void> {
     const project = await this.prisma.project.findFirst({
       where: { id, userId, deletedAt: null },
     });
     if (!project) {
       throw new NotFoundException('Projet introuvable.');
     }
+    assertVersion(project.version, expectedVersion);
     await this.prisma.project.update({
-      where: { id },
+      where: { id, ...versionFilter(expectedVersion) },
       data: {
         deletedAt: new Date(),
         archivedAt: new Date(),

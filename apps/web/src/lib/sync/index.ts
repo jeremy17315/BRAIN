@@ -1,9 +1,6 @@
-export {
-  createSyncStorage,
-  IndexedDBSyncStorage,
-  MemorySyncStorage,
-  type SyncStorage,
-} from './store';
-export { buildOutboxEntry, enqueueOutboxEntry, pendingCount } from './outbox';
-export { DEFAULT_SYNC_API_URL, flushOutbox, syncSummary, type FlushOptions } from './flush';
-export { getSyncStorage, _resetSyncStorageForTests } from './store';
+export { getSyncStorage, IndexedDBSyncStorage, MemorySyncStorage, type SyncStorage } from './store';
+export { buildOutboxEntry, createOperationId } from './outbox';
+export { flushOutbox, SYNC_API_URL, type FlushResult, type SyncIssue } from './flush';
+export { keepMine, sameResource } from './conflicts';
+export { bodyToFields, changedFields, describeChanges, type FieldChange } from './changes';
+export { CREATION_PAGES, keepPageOffline } from './offline-pages';

@@ -12,7 +12,7 @@
  * `brain-documents-*` cache (src/lib/offline-cache.ts). Keep that prefix.
  */
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const STATIC_CACHE = `brain-static-${VERSION}`;
 const DOCUMENT_CACHE = `brain-documents-${VERSION}`;
 

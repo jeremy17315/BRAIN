@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { SwRegistration } from '@/components/pwa/sw-registration';
-import { OfflineBanner } from '@/components/pwa/offline-banner';
 import './globals.css';
 
 /**
@@ -45,7 +44,6 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body className="flex min-h-full flex-col">
         <style dangerouslySetInnerHTML={{ __html: systemFontsStyle }} />
         <SwRegistration />
-        <OfflineBanner />
         {children}
       </body>
     </html>

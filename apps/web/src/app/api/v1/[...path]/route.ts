@@ -1,3 +1,4 @@
+import { SYNC_USER_HEADER } from '@brain/shared';
 import type { SyncResourceType } from '@brain/shared';
 import { authenticatedApi } from '@/lib/auth';
 
@@ -28,6 +29,7 @@ const RELAYED_RESOURCES: Record<SyncResourceType, string> = {
   reminder: 'reminders',
   calendarEvent: 'calendar',
 };
+const FORWARDED_HEADERS = ['content-type', 'if-match', 'idempotency-key', SYNC_USER_HEADER];
 const RELAYED_ROOTS = new Set(Object.values(RELAYED_RESOURCES));
 
 /** Chemin à appeler sur l'API, ou `null` si le relais doit le refuser. */
@@ -51,7 +53,7 @@ async function proxy(request: Request, context: RouteContext): Promise<Response>
       method: request.method,
       headers: Object.fromEntries(
         [...request.headers.entries()].filter(([name]) =>
-          ['content-type', 'if-match', 'idempotency-key'].includes(name.toLowerCase()),
+          FORWARDED_HEADERS.includes(name.toLowerCase()),
         ),
       ),
       body:

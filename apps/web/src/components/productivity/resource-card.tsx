@@ -5,6 +5,7 @@ import { resourceLifecycleAction } from '@/app/(protected)/knowledge-actions';
 import { ConfirmAction } from '@/components/content/confirm-action';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { lifecycleOperation } from '@/lib/operations';
 
 const typeLabels = {
   LINK: 'Lien',
@@ -54,6 +55,13 @@ export function ResourceCard({ resource }: { resource: Resource }) {
       <CardFooter className="justify-end">
         <ConfirmAction
           action={resourceLifecycleAction.bind(null, resource.id, archived ? 'restore' : 'archive')}
+          operation={lifecycleOperation(
+            'resource',
+            resource.id,
+            archived ? 'restore' : 'archive',
+            resource.title,
+          )}
+          version={resource.version}
           variant="ghost"
           size="xs"
         >

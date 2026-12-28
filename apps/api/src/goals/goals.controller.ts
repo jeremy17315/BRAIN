@@ -14,6 +14,7 @@ import {
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import type { Goal, Paginated, UserProfile } from '@brain/shared';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { ExpectedVersion } from '../common/decorators/expected-version.decorator.js';
 import {
   CreateGoalDto,
   ListGoalsQueryDto,
@@ -56,8 +57,9 @@ export class GoalsController {
     @CurrentUser() user: UserProfile,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateGoalDto,
+    @ExpectedVersion() expectedVersion?: number,
   ): Promise<Goal> {
-    return this.goals.update(user.id, id, dto);
+    return this.goals.update(user.id, id, dto, expectedVersion);
   }
 
   @Post(':id/archive')
@@ -82,7 +84,8 @@ export class GoalsController {
   remove(
     @CurrentUser() user: UserProfile,
     @Param('id', ParseUUIDPipe) id: string,
+    @ExpectedVersion() expectedVersion?: number,
   ): Promise<void> {
-    return this.goals.remove(user.id, id);
+    return this.goals.remove(user.id, id, expectedVersion);
   }
 }

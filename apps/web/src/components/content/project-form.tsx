@@ -1,16 +1,16 @@
 'use client';
 
-import { useActionState } from 'react';
 import type { Category, Idea, Project } from '@brain/shared';
 import { saveProjectAction, transformIdeaAction } from '@/app/(protected)/content-actions';
 import { ActionFeedback } from '@/components/auth/action-feedback';
+import { useSyncedForm } from '@/components/sync/use-synced-form';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { priorityLabels, projectStatusLabels } from '@/lib/content';
-import { initialActionState } from '@/lib/form-state';
+import { projectFields, saveProjectOperation } from '@/lib/operations';
 
 const selectClass =
   'h-9 w-full rounded-lg border border-input bg-white px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -31,13 +31,18 @@ interface ProjectFormProps {
 }
 
 export function ProjectForm({ project, idea, categories }: ProjectFormProps) {
-  const action = idea ? transformIdeaAction : saveProjectAction;
-  const [state, formAction, pending] = useActionState(action, initialActionState);
+  const { state, pending, formProps } = useSyncedForm({
+    action: idea ? transformIdeaAction : saveProjectAction,
+    // La transformation crée un projet à partir de l'idée : elle attend d'être en ligne.
+    operation: idea ? undefined : saveProjectOperation,
+    fields: project ? projectFields(project) : undefined,
+    version: project?.version,
+  });
   const source = project ?? idea;
   const archived = project?.status === 'ARCHIVED';
 
   return (
-    <form action={formAction} className="space-y-8">
+    <form {...formProps} className="space-y-8">
       {source ? <input type="hidden" name="id" value={source.id} /> : null}
       <ActionFeedback state={state} />
       {idea ? (

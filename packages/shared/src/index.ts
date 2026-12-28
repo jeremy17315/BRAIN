@@ -371,50 +371,46 @@ export type SyncResourceType =
 export type SyncOperation =
   'create' | 'update' | 'archive' | 'restore' | 'duplicate' | 'transform' | 'delete';
 
-/**
- * Entrée de la file d'attente hors ligne.
- * `id` fait office d'identifiant d'idempotence : le rejoueur l'envoie
- * comme en-tête Idempotency-Key pour éviter les doubles exécutions.
- */
-export interface SyncOutboxEntry {
-  /** Identifiant d'idempotence (stable pour toute la durée de vie de la mutation). */
-  id: string;
+/** En-tête portant l'auteur d'une modification rejouée : l'API refuse un autre compte. */
+export const SYNC_USER_HEADER = 'x-sync-user';
+/** `code` d'une réponse 409 : la ressource a changé depuis la version connue du client. */
+export const VERSION_CONFLICT_CODE = 'VERSION_CONFLICT';
+/** `code` d'une réponse 403 : la session ouverte n'est pas celle de l'auteur. */
+export const SYNC_USER_MISMATCH_CODE = 'SYNC_USER_MISMATCH';
+
+/** Modification exprimée comme un appel de l'API, envoyée tout de suite ou rejouée plus tard. */
+export interface SyncRequest {
   operation: SyncOperation;
   resourceType: SyncResourceType;
   /** null pour les créations (la ressource n'existe pas encore côté serveur). */
   resourceId: string | null;
-  /** Chemin relatif de l'API, ex. `/ideas/i1` ou `/ideas/i1/transform`. */
+  /** Chemin relatif de l'API, ex. `/ideas/i1` ou `/ideas/i1/archive`. */
   endpoint: string;
-  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  method: 'POST' | 'PATCH' | 'DELETE';
   body?: Record<string, unknown>;
-  /** Version attendue du serveur avant l'opération (null = création). */
-  expectedVersion: number | null;
-  createdAt: string;
+  /** Description affichée à l'utilisateur, ex. « Modifier la note “Courses” ». */
+  label: string;
 }
 
-/** Conflits de version — visible côté UI pour résolution explicite. */
-export interface SyncConflict {
-  outboxEntryId: string;
-  resourceType: SyncResourceType;
-  resourceId: string | null;
+/**
+ * - `pending` : sera envoyée au prochain rejeu ;
+ * - `conflict` : la ressource a changé ailleurs, l'utilisateur doit choisir ;
+ * - `rejected` : refusée par l'API, un nouvel envoi à l'identique échouerait aussi.
+ */
+export type SyncEntryStatus = 'pending' | 'conflict' | 'rejected';
+
+/** Entrée de la file d'attente hors ligne. */
+export interface SyncOutboxEntry extends SyncRequest {
+  /** Clé d'idempotence, envoyée dans `Idempotency-Key` : stable d'un essai à l'autre. */
+  id: string;
+  /** Compte auteur : l'entrée n'est ni montrée ni rejouée sous un autre compte. */
+  userId: string;
+  /** Version connue du client au moment de la modification (null = non vérifiée). */
   expectedVersion: number | null;
+  /** Version actuelle du serveur, renseignée en cas de conflit. */
   serverVersion: number | null;
-  message: string;
-  detectedAt: string;
-}
-
-/** Résultat d'un rejeu d'entrée de la file d'attente. */
-export interface SyncReplayResult {
-  outboxEntryId: string;
-  status: 'replayed' | 'conflict' | 'failed';
-  message?: string;
-}
-
-/** Résumé des motifs de conflits et d'échecs par resourceType. */
-export interface SyncStatusSummary {
-  pending: number;
-  replayed: number;
-  conflicts: number;
-  failed: number;
-  lastReplayedAt: string | null;
+  status: SyncEntryStatus;
+  /** Motif du conflit ou du refus. */
+  message: string | null;
+  createdAt: string;
 }

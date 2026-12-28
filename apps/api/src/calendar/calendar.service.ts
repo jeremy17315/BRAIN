@@ -8,6 +8,7 @@ import type { CalendarEvent, CalendarItem } from '@brain/shared';
 import { CategoriesService } from '../categories/categories.service.js';
 import { ActivitiesService } from '../activities/activities.service.js';
 import { assertCoherentDates } from '../common/validation/dates.js';
+import { assertVersion, versionFilter } from '../common/versioning.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import type {
@@ -278,6 +279,7 @@ export class CalendarService {
     userId: string,
     id: string,
     dto: UpdateCalendarEventDto,
+    expectedVersion?: number,
   ): Promise<CalendarEvent> {
     const current = await this.prisma.calendarEvent.findFirst({
       where: { id, userId, deletedAt: null },
@@ -285,10 +287,12 @@ export class CalendarService {
     if (!current) {
       throw new NotFoundException('Événement introuvable.');
     }
+    assertVersion(current.version, expectedVersion);
     if (dto.categoryId !== undefined) {
       await this.categories.assertOwned(userId, dto.categoryId);
     }
-    if (dto.projectId !== undefined) {
+    // Un lien inchangé reste accepté même si le projet a été supprimé depuis.
+    if (dto.projectId !== undefined && dto.projectId !== current.projectId) {
       await this.projects.assertOwned(userId, dto.projectId);
     }
     assertCoherentDates(
@@ -299,7 +303,7 @@ export class CalendarService {
       throw new BadRequestException('Aucune modification fournie.');
     }
     await this.prisma.calendarEvent.update({
-      where: { id },
+      where: { id, ...versionFilter(expectedVersion) },
       data: {
         title: dto.title?.trim(),
         description: dto.description,
@@ -330,15 +334,20 @@ export class CalendarService {
     return result;
   }
 
-  async removeEvent(userId: string, id: string): Promise<void> {
+  async removeEvent(
+    userId: string,
+    id: string,
+    expectedVersion?: number,
+  ): Promise<void> {
     const event = await this.prisma.calendarEvent.findFirst({
       where: { id, userId, deletedAt: null },
     });
     if (!event) {
       throw new NotFoundException('Événement introuvable.');
     }
+    assertVersion(event.version, expectedVersion);
     await this.prisma.calendarEvent.update({
-      where: { id },
+      where: { id, ...versionFilter(expectedVersion) },
       data: { deletedAt: new Date(), version: { increment: 1 } },
     });
     await this.activities?.record(

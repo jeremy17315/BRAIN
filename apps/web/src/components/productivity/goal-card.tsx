@@ -6,6 +6,7 @@ import { ConfirmAction } from '@/components/content/confirm-action';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate, priorityLabels } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 
 const statusLabels = {
   NOT_STARTED: 'Non commencé',
@@ -54,6 +55,13 @@ export function GoalCard({ goal }: { goal: Goal }) {
       <CardFooter className="justify-end">
         <ConfirmAction
           action={goalLifecycleAction.bind(null, goal.id, archived ? 'restore' : 'archive')}
+          operation={lifecycleOperation(
+            'goal',
+            goal.id,
+            archived ? 'restore' : 'archive',
+            goal.title,
+          )}
+          version={goal.version}
           variant="ghost"
           size="xs"
         >

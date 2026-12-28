@@ -171,17 +171,16 @@ Règles :
 - HTTPS par reverse proxy lors d’une exposition réseau.
 - Sauvegardes PostgreSQL et tests de restauration.
 
-## 7. Stratégie hors ligne préparée
+## 7. Stratégie hors ligne
 
-La phase 6 utilisera IndexedDB pour le Web et un stockage local adapté pour Expo :
+Le Web garde les modifications non envoyées dans IndexedDB (détails dans [pwa-sync.md](pwa-sync.md)). Expo utilisera un stockage local adapté et les mêmes en-têtes :
 
-1. Identifiants UUID générés côté client.
-2. File d’opérations avec `clientId` et `clientOperationId`.
-3. Contrainte unique serveur `(userId, clientId, clientOperationId)` pour l’idempotence.
-4. `baseVersion` envoyé lors d’une modification.
-5. Incrément atomique de `version` côté serveur.
-6. Conflit explicite si la version serveur diffère ; aucun écrasement silencieux.
-7. Rejeu borné de la file au retour réseau et présentation des conflits à l’utilisateur.
+1. Clé d’idempotence créée par le client pour chaque modification (`Idempotency-Key`).
+2. Contrainte unique serveur `(userId, key)` : un rejeu renvoie le résultat déjà obtenu.
+3. Version connue du client envoyée dans `If-Match`.
+4. Incrément atomique de `version` côté serveur.
+5. Conflit explicite si la version serveur diffère ; aucun écrasement silencieux des ressources versionnées.
+6. Rejeu de la file dans l’ordre au retour réseau et choix laissé à l’utilisateur en cas de conflit.
 
 Les suppressions logiques et les dates `updatedAt` permettent de propager les changements sans perdre l’historique nécessaire à la synchronisation.
 

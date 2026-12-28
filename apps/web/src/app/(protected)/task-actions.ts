@@ -2,141 +2,107 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { Task } from '@brain/shared';
-import { authenticatedApi, getApiError } from '@/lib/auth';
+import type { SyncRequest, Task } from '@brain/shared';
 import type { ActionState } from '@/lib/form-state';
-
-function value(formData: FormData, name: string): string {
-  return String(formData.get(name) ?? '').trim();
-}
-
-function list(input: string): string[] {
-  return input
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function iso(input: string): string | undefined {
-  return input ? new Date(input).toISOString() : undefined;
-}
-
-function payload(formData: FormData, editing: boolean) {
-  return {
-    title: value(formData, 'title'),
-    description: value(formData, 'description'),
-    projectId: value(formData, 'projectId') || (editing ? null : undefined),
-    priority: value(formData, 'priority') || undefined,
-    status: value(formData, 'status') || undefined,
-    startDate: iso(value(formData, 'startDate')) ?? (editing ? null : undefined),
-    dueDate: iso(value(formData, 'dueDate')) ?? (editing ? null : undefined),
-    estimatedMinutes:
-      value(formData, 'estimatedMinutes') === ''
-        ? undefined
-        : Number(value(formData, 'estimatedMinutes')),
-    actualMinutes:
-      value(formData, 'actualMinutes') === ''
-        ? undefined
-        : Number(value(formData, 'actualMinutes')),
-    position: value(formData, 'position') === '' ? undefined : Number(value(formData, 'position')),
-    tags: list(value(formData, 'tags')),
-  };
-}
+import {
+  createSubTaskOperation,
+  deleteSubTaskOperation,
+  lifecycleOperation,
+  saveTaskOperation,
+  statusOperation,
+  toggleSubTaskOperation,
+} from '@/lib/operations';
+import { sendOperation } from '@/lib/send-operation';
 
 export async function saveTaskAction(
   _previousState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const id = value(formData, 'id');
-  let task: Task;
-  try {
-    const response = await authenticatedApi(id ? `/tasks/${id}` : '/tasks', {
-      method: id ? 'PATCH' : 'POST',
-      body: JSON.stringify(payload(formData, Boolean(id))),
-    });
-    if (!response.ok) {
-      return {
-        status: 'error',
-        message: await getApiError(response, "La tâche n'a pas pu être enregistrée."),
-      };
-    }
-    task = (await response.json()) as Task;
-  } catch {
-    return { status: 'error', message: 'API indisponible. Réessayez.' };
-  }
+  const request = saveTaskOperation(formData);
+  const result = await sendOperation<Task>(
+    request,
+    formData,
+    "La tâche n'a pas pu être enregistrée.",
+  );
+  if (!result.ok) return result.state;
+  const task = result.data;
   revalidatePath('/tasks');
   revalidatePath(`/tasks/${task.id}`);
   if (task.project) revalidatePath(`/projects/${task.project.id}`);
-  if (!id) redirect(`/tasks/${task.id}`);
+  if (request.operation === 'create') redirect(`/tasks/${task.id}`);
   return { status: 'success', message: 'Tâche mise à jour.' };
 }
 
-export async function taskStatusAction(id: string, formData: FormData): Promise<void> {
-  const response = await authenticatedApi(`/tasks/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status: value(formData, 'status') }),
-  });
-  if (!response.ok)
-    throw new Error(await getApiError(response, 'Le statut n’a pas pu être modifié.'));
-  const task = (await response.json()) as Task;
+export async function taskStatusAction(id: string, formData: FormData): Promise<ActionState> {
+  const result = await sendOperation<Task>(
+    statusOperation('task', id, formData),
+    formData,
+    'Le statut n’a pas pu être modifié.',
+  );
+  if (!result.ok) return result.state;
   revalidatePath('/tasks');
   revalidatePath(`/tasks/${id}`);
-  if (task.project) revalidatePath(`/projects/${task.project.id}`);
+  if (result.data.project) revalidatePath(`/projects/${result.data.project.id}`);
+  return { status: 'success' };
 }
 
-export async function deleteTaskAction(id: string): Promise<void> {
-  const response = await authenticatedApi(`/tasks/${id}`, { method: 'DELETE' });
-  if (!response.ok)
-    throw new Error(await getApiError(response, 'La tâche n’a pas pu être supprimée.'));
+export async function deleteTaskAction(id: string, formData?: FormData): Promise<ActionState> {
+  const result = await sendOperation(
+    lifecycleOperation('task', id, 'delete'),
+    formData,
+    'La tâche n’a pas pu être supprimée.',
+  );
+  if (!result.ok) return result.state;
   revalidatePath('/tasks');
   redirect('/tasks');
+}
+
+async function sendSubTask(
+  request: SyncRequest,
+  formData: FormData | undefined,
+  fallback: string,
+  message?: string,
+): Promise<ActionState> {
+  const result = await sendOperation(request, formData, fallback);
+  if (!result.ok) return result.state;
+  revalidatePath(`/tasks/${request.resourceId}`);
+  revalidatePath('/tasks');
+  return { status: 'success', message };
 }
 
 export async function createSubTaskAction(
   _previousState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const taskId = value(formData, 'taskId');
-  try {
-    const response = await authenticatedApi(`/tasks/${taskId}/subtasks`, {
-      method: 'POST',
-      body: JSON.stringify({ title: value(formData, 'title') }),
-    });
-    if (!response.ok) {
-      return {
-        status: 'error',
-        message: await getApiError(response, "La sous-tâche n'a pas pu être créée."),
-      };
-    }
-  } catch {
-    return { status: 'error', message: 'API indisponible. Réessayez.' };
-  }
-  revalidatePath(`/tasks/${taskId}`);
-  revalidatePath('/tasks');
-  return { status: 'success', message: 'Sous-tâche ajoutée.' };
+  return sendSubTask(
+    createSubTaskOperation(formData),
+    formData,
+    "La sous-tâche n'a pas pu être créée.",
+    'Sous-tâche ajoutée.',
+  );
 }
 
 export async function toggleSubTaskAction(
   taskId: string,
   subTaskId: string,
   isCompleted: boolean,
-): Promise<void> {
-  const response = await authenticatedApi(`/tasks/${taskId}/subtasks/${subTaskId}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ isCompleted }),
-  });
-  if (!response.ok)
-    throw new Error(await getApiError(response, 'La sous-tâche n’a pas pu être modifiée.'));
-  revalidatePath(`/tasks/${taskId}`);
-  revalidatePath('/tasks');
+  formData?: FormData,
+): Promise<ActionState> {
+  return sendSubTask(
+    toggleSubTaskOperation(taskId, subTaskId, isCompleted),
+    formData,
+    'La sous-tâche n’a pas pu être modifiée.',
+  );
 }
 
-export async function deleteSubTaskAction(taskId: string, subTaskId: string): Promise<void> {
-  const response = await authenticatedApi(`/tasks/${taskId}/subtasks/${subTaskId}`, {
-    method: 'DELETE',
-  });
-  if (!response.ok)
-    throw new Error(await getApiError(response, 'La sous-tâche n’a pas pu être supprimée.'));
-  revalidatePath(`/tasks/${taskId}`);
-  revalidatePath('/tasks');
+export async function deleteSubTaskAction(
+  taskId: string,
+  subTaskId: string,
+  formData?: FormData,
+): Promise<ActionState> {
+  return sendSubTask(
+    deleteSubTaskOperation(taskId, subTaskId),
+    formData,
+    'La sous-tâche n’a pas pu être supprimée.',
+  );
 }

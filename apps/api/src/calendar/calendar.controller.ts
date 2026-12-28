@@ -14,6 +14,7 @@ import {
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import type { CalendarEvent, CalendarItem, UserProfile } from '@brain/shared';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { ExpectedVersion } from '../common/decorators/expected-version.decorator.js';
 import { CalendarService } from './calendar.service.js';
 import {
   CalendarQueryDto,
@@ -64,8 +65,9 @@ export class CalendarController {
     @CurrentUser() user: UserProfile,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateCalendarEventDto,
+    @ExpectedVersion() expectedVersion?: number,
   ): Promise<CalendarEvent> {
-    return this.calendar.updateEvent(user.id, id, dto);
+    return this.calendar.updateEvent(user.id, id, dto, expectedVersion);
   }
 
   @Delete('events/:id')
@@ -74,7 +76,8 @@ export class CalendarController {
   removeEvent(
     @CurrentUser() user: UserProfile,
     @Param('id', ParseUUIDPipe) id: string,
+    @ExpectedVersion() expectedVersion?: number,
   ): Promise<void> {
-    return this.calendar.removeEvent(user.id, id);
+    return this.calendar.removeEvent(user.id, id, expectedVersion);
   }
 }

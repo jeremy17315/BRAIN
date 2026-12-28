@@ -8,6 +8,7 @@ import type { Note, Paginated } from '@brain/shared';
 import { Prisma } from '@prisma/client';
 import { CategoriesService } from '../categories/categories.service.js';
 import { ActivitiesService } from '../activities/activities.service.js';
+import { assertVersion, versionFilter } from '../common/versioning.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import { TagsService } from '../tags/tags.service.js';
@@ -115,17 +116,24 @@ export class NotesService {
     return result;
   }
 
-  async update(userId: string, id: string, dto: UpdateNoteDto): Promise<Note> {
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateNoteDto,
+    expectedVersion?: number,
+  ): Promise<Note> {
     const current = await this.prisma.note.findFirst({
       where: { id, userId, deletedAt: null },
     });
     if (!current) {
       throw new NotFoundException('Note introuvable.');
     }
+    assertVersion(current.version, expectedVersion);
     if (dto.categoryId !== undefined) {
       await this.categories.assertOwned(userId, dto.categoryId);
     }
-    if (dto.projectId !== undefined) {
+    // Un lien inchangé reste accepté même si le projet a été supprimé depuis.
+    if (dto.projectId !== undefined && dto.projectId !== current.projectId) {
       await this.projects.assertOwned(userId, dto.projectId);
     }
     const { tags: tagNames, ...scalar } = dto;
@@ -134,7 +142,7 @@ export class NotesService {
     }
     await this.prisma.$transaction(async (transaction) => {
       await transaction.note.update({
-        where: { id },
+        where: { id, ...versionFilter(expectedVersion) },
         data: { ...scalar, version: { increment: 1 } },
       });
       if (tagNames !== undefined) {
@@ -193,15 +201,20 @@ export class NotesService {
     return result;
   }
 
-  async remove(userId: string, id: string): Promise<void> {
+  async remove(
+    userId: string,
+    id: string,
+    expectedVersion?: number,
+  ): Promise<void> {
     const note = await this.prisma.note.findFirst({
       where: { id, userId, deletedAt: null },
     });
     if (!note) {
       throw new NotFoundException('Note introuvable.');
     }
+    assertVersion(note.version, expectedVersion);
     await this.prisma.note.update({
-      where: { id },
+      where: { id, ...versionFilter(expectedVersion) },
       data: {
         deletedAt: new Date(),
         archivedAt: new Date(),

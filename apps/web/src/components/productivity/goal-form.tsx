@@ -1,15 +1,15 @@
 'use client';
 
-import { useActionState } from 'react';
 import type { Category, Goal, Project } from '@brain/shared';
 import { saveGoalAction } from '@/app/(protected)/knowledge-actions';
 import { ActionFeedback } from '@/components/auth/action-feedback';
+import { useSyncedForm } from '@/components/sync/use-synced-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { priorityLabels } from '@/lib/content';
-import { initialActionState } from '@/lib/form-state';
+import { priorityLabels, withLinkedProjects } from '@/lib/content';
+import { goalFields, saveGoalOperation } from '@/lib/operations';
 
 const selectClass =
   'h-9 w-full rounded-lg border border-input bg-white px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -23,9 +23,14 @@ export function GoalForm({
   categories: Category[];
   projects: Project[];
 }) {
-  const [state, formAction, pending] = useActionState(saveGoalAction, initialActionState);
+  const { state, pending, formProps } = useSyncedForm({
+    action: saveGoalAction,
+    operation: saveGoalOperation,
+    fields: goal ? goalFields(goal) : undefined,
+    version: goal?.version,
+  });
   return (
-    <form action={formAction} className="space-y-5">
+    <form {...formProps} className="space-y-5">
       {goal ? <input type="hidden" name="id" value={goal.id} /> : null}
       <ActionFeedback state={state} />
       <div className="space-y-2">
@@ -126,7 +131,7 @@ export function GoalForm({
           defaultValue={goal?.projects.map((project) => project.id) ?? []}
           className="w-full rounded-lg border border-input bg-white px-2.5 py-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          {projects.map((project) => (
+          {withLinkedProjects(projects, goal?.projects).map((project) => (
             <option key={project.id} value={project.id}>
               {project.name}
             </option>

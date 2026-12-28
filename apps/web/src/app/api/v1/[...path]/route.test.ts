@@ -9,7 +9,12 @@ const api = vi.mocked(authenticatedApi);
 function call(handler: typeof POST, method: string, path: string[], search = '') {
   const request = new Request(`http://localhost:3000/api/v1/relais${search}`, {
     method,
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'cle', 'X-Autre': 'non' },
+    headers: {
+      'Content-Type': 'application/json',
+      'Idempotency-Key': 'cle',
+      'X-Sync-User': 'u1',
+      'X-Autre': 'non',
+    },
     body: method === 'POST' ? '{"name":"Projet"}' : undefined,
   });
   return handler(request, { params: Promise.resolve({ path }) });
@@ -31,7 +36,11 @@ describe('relais /api/v1', () => {
     expect(init).toMatchObject({
       method: 'POST',
       body: '{"name":"Projet"}',
-      headers: { 'content-type': 'application/json', 'idempotency-key': 'cle' },
+      headers: {
+        'content-type': 'application/json',
+        'idempotency-key': 'cle',
+        'x-sync-user': 'u1',
+      },
     });
     expect(init?.headers).not.toHaveProperty('x-autre');
   });

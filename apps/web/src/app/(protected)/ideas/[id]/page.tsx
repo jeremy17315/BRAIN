@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate, ideaStatusLabels, priorityLabels } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 import { getCategories, getIdea } from '@/lib/content-api';
 
 export default async function IdeaDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -50,11 +51,20 @@ export default async function IdeaDetailPage({ params }: { params: Promise<{ id:
           ) : null}
           <ConfirmAction
             action={ideaLifecycleAction.bind(null, idea.id, archived ? 'restore' : 'archive')}
+            operation={lifecycleOperation(
+              'idea',
+              idea.id,
+              archived ? 'restore' : 'archive',
+              idea.title,
+            )}
+            version={idea.version}
           >
             {archived ? <RotateCcw /> : <Archive />} {archived ? 'Restaurer' : 'Archiver'}
           </ConfirmAction>
           <ConfirmAction
             action={ideaLifecycleAction.bind(null, idea.id, 'delete')}
+            operation={lifecycleOperation('idea', idea.id, 'delete', idea.title)}
+            version={idea.version}
             confirmation="Supprimer cette idée ? Elle ne sera plus visible dans vos listes. Le projet lié sera conservé."
             variant="destructive"
           >

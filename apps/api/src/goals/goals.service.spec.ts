@@ -80,6 +80,29 @@ describe('GoalsService', () => {
     );
   });
 
+  it('ne revérifie que les projets nouvellement associés', async () => {
+    prisma.goal.findFirst.mockResolvedValue({
+      id: 'goal-id',
+      title: 'Objectif',
+      category: null,
+      startDate: null,
+      targetDate: null,
+      status: 'NOT_STARTED',
+      projects: [{ projectId: 'project-supprime' }],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      archivedAt: null,
+    });
+
+    await service.update('owner-id', 'goal-id', {
+      projectIds: ['project-supprime', 'project-2'],
+    });
+
+    expect(projects.assertManyOwned).toHaveBeenCalledWith('owner-id', [
+      'project-2',
+    ]);
+  });
+
   it('refuse de changer le statut d’un objectif archivé sans restauration', async () => {
     prisma.goal.findFirst.mockResolvedValue({
       id: 'goal-id',

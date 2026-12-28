@@ -7,6 +7,7 @@ import { GoalForm } from '@/components/productivity/goal-form';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate, priorityLabels } from '@/lib/content';
+import { lifecycleOperation } from '@/lib/operations';
 import { getCategories, getGoal, getProjects } from '@/lib/content-api';
 
 export default async function GoalDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -34,12 +35,21 @@ export default async function GoalDetailPage({ params }: { params: Promise<{ id:
         <div className="flex gap-2">
           <ConfirmAction
             action={goalLifecycleAction.bind(null, goal.id, archived ? 'restore' : 'archive')}
+            operation={lifecycleOperation(
+              'goal',
+              goal.id,
+              archived ? 'restore' : 'archive',
+              goal.title,
+            )}
+            version={goal.version}
           >
             {archived ? <RotateCcw /> : <Archive />}
             {archived ? 'Restaurer' : 'Archiver'}
           </ConfirmAction>
           <ConfirmAction
             action={goalLifecycleAction.bind(null, goal.id, 'delete')}
+            operation={lifecycleOperation('goal', goal.id, 'delete', goal.title)}
+            version={goal.version}
             variant="destructive"
             confirmation="Supprimer cet objectif ?"
           >

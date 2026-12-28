@@ -1,9 +1,18 @@
 import Link from 'next/link';
-import type { Task } from '@brain/shared';
+import type { Task, TaskStatus } from '@brain/shared';
 import { taskStatusAction } from '@/app/(protected)/task-actions';
+import { StatusSelect } from '@/components/sync/status-select';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDate, priorityLabels } from '@/lib/content';
+
+const taskStatuses: [TaskStatus, string][] = [
+  ['TODO', 'À faire'],
+  ['IN_PROGRESS', 'En cours'],
+  ['WAITING', 'En attente'],
+  ['DONE', 'Terminé'],
+  ['CANCELLED', 'Annulé'],
+];
 
 export function TaskCard({ task }: { task: Task }) {
   return (
@@ -33,21 +42,14 @@ export function TaskCard({ task }: { task: Task }) {
             style={{ width: `${task.progress}%` }}
           />
         </div>
-        <form action={taskStatusAction.bind(null, task.id)}>
-          <select
-            name="status"
-            defaultValue={task.status}
-            onChange={(event) => event.currentTarget.form?.requestSubmit()}
-            className="h-8 w-full rounded-lg border border-input bg-white px-2 text-xs"
-            aria-label="Modifier le statut"
-          >
-            <option value="TODO">À faire</option>
-            <option value="IN_PROGRESS">En cours</option>
-            <option value="WAITING">En attente</option>
-            <option value="DONE">Terminé</option>
-            <option value="CANCELLED">Annulé</option>
-          </select>
-        </form>
+        <StatusSelect
+          type="task"
+          resource={task}
+          title={task.title}
+          options={taskStatuses}
+          label="Modifier le statut"
+          action={taskStatusAction}
+        />
       </CardContent>
     </Card>
   );

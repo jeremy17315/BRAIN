@@ -2,164 +2,115 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { Goal, Note, Resource } from '@brain/shared';
-import { authenticatedApi, getApiError } from '@/lib/auth';
+import type { SyncRequest } from '@brain/shared';
 import type { ActionState } from '@/lib/form-state';
+import {
+  lifecycleOperation,
+  RESOURCE_PATHS,
+  saveGoalOperation,
+  saveNoteOperation,
+  saveResourceOperation,
+} from '@/lib/operations';
+import { sendOperation } from '@/lib/send-operation';
 
-function value(formData: FormData, name: string): string {
-  return String(formData.get(name) ?? '').trim();
+type KnowledgeType = 'note' | 'resource' | 'goal';
+type KnowledgeLifecycle = 'archive' | 'restore' | 'delete';
+
+// Les adresses des pages de ces trois types sont celles de l'API.
+async function save(
+  request: SyncRequest,
+  formData: FormData,
+  fallback: string,
+  message: string,
+): Promise<ActionState> {
+  const result = await sendOperation<{ id: string }>(request, formData, fallback);
+  if (!result.ok) return result.state;
+  const path = RESOURCE_PATHS[request.resourceType];
+  revalidatePath(path);
+  revalidatePath(`${path}/${result.data.id}`);
+  if (request.operation === 'create') redirect(`${path}/${result.data.id}`);
+  return { status: 'success', message };
 }
 
-function list(input: string): string[] {
-  return input
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-async function error(response: Response, fallback: string): Promise<ActionState> {
-  return { status: 'error', message: await getApiError(response, fallback) };
+async function changeLifecycle(
+  type: KnowledgeType,
+  id: string,
+  operation: KnowledgeLifecycle,
+  formData: FormData | undefined,
+  fallback: string,
+): Promise<ActionState> {
+  const result = await sendOperation(lifecycleOperation(type, id, operation), formData, fallback);
+  if (!result.ok) return result.state;
+  const path = RESOURCE_PATHS[type];
+  revalidatePath(path);
+  revalidatePath(`${path}/${id}`);
+  revalidatePath('/archives');
+  if (operation === 'delete') redirect(path);
+  return { status: 'success' };
 }
 
 export async function saveNoteAction(
   _previousState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const id = value(formData, 'id');
-  let note: Note;
-  try {
-    const response = await authenticatedApi(id ? `/notes/${id}` : '/notes', {
-      method: id ? 'PATCH' : 'POST',
-      body: JSON.stringify({
-        title: value(formData, 'title'),
-        content: value(formData, 'content'),
-        categoryId: value(formData, 'categoryId') || (id ? null : undefined),
-        projectId: value(formData, 'projectId') || (id ? null : undefined),
-        tags: list(value(formData, 'tags')),
-      }),
-    });
-    if (!response.ok) return error(response, "La note n'a pas pu être enregistrée.");
-    note = (await response.json()) as Note;
-  } catch {
-    return { status: 'error', message: 'API indisponible. Réessayez.' };
-  }
-  revalidatePath('/notes');
-  revalidatePath(`/notes/${note.id}`);
-  if (!id) redirect(`/notes/${note.id}`);
-  return { status: 'success', message: 'Note enregistrée.' };
+  return save(
+    saveNoteOperation(formData),
+    formData,
+    "La note n'a pas pu être enregistrée.",
+    'Note enregistrée.',
+  );
 }
 
 export async function noteLifecycleAction(
   id: string,
-  operation: 'archive' | 'restore' | 'delete',
-): Promise<void> {
-  const response = await authenticatedApi(
-    `/notes/${id}${operation === 'delete' ? '' : `/${operation}`}`,
-    {
-      method: operation === 'delete' ? 'DELETE' : 'POST',
-    },
-  );
-  if (!response.ok) throw new Error(await getApiError(response, "L'action sur la note a échoué."));
-  revalidatePath('/notes');
-  revalidatePath(`/notes/${id}`);
-  revalidatePath('/archives');
-  if (operation === 'delete') redirect('/notes');
+  operation: KnowledgeLifecycle,
+  formData?: FormData,
+): Promise<ActionState> {
+  return changeLifecycle('note', id, operation, formData, "L'action sur la note a échoué.");
 }
 
 export async function saveResourceAction(
   _previousState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const id = value(formData, 'id');
-  let resource: Resource;
-  try {
-    const response = await authenticatedApi(id ? `/resources/${id}` : '/resources', {
-      method: id ? 'PATCH' : 'POST',
-      body: JSON.stringify({
-        type: value(formData, 'type'),
-        title: value(formData, 'title'),
-        description: value(formData, 'description'),
-        url: value(formData, 'url') || (id ? null : undefined),
-        categoryId: value(formData, 'categoryId') || (id ? null : undefined),
-        projectId: value(formData, 'projectId') || (id ? null : undefined),
-      }),
-    });
-    if (!response.ok) return error(response, "La ressource n'a pas pu être enregistrée.");
-    resource = (await response.json()) as Resource;
-  } catch {
-    return { status: 'error', message: 'API indisponible. Réessayez.' };
-  }
-  revalidatePath('/resources');
-  revalidatePath(`/resources/${resource.id}`);
-  if (!id) redirect(`/resources/${resource.id}`);
-  return { status: 'success', message: 'Ressource enregistrée.' };
+  return save(
+    saveResourceOperation(formData),
+    formData,
+    "La ressource n'a pas pu être enregistrée.",
+    'Ressource enregistrée.',
+  );
 }
 
 export async function resourceLifecycleAction(
   id: string,
-  operation: 'archive' | 'restore' | 'delete',
-): Promise<void> {
-  const response = await authenticatedApi(
-    `/resources/${id}${operation === 'delete' ? '' : `/${operation}`}`,
-    {
-      method: operation === 'delete' ? 'DELETE' : 'POST',
-    },
+  operation: KnowledgeLifecycle,
+  formData?: FormData,
+): Promise<ActionState> {
+  return changeLifecycle(
+    'resource',
+    id,
+    operation,
+    formData,
+    "L'action sur la ressource a échoué.",
   );
-  if (!response.ok)
-    throw new Error(await getApiError(response, "L'action sur la ressource a échoué."));
-  revalidatePath('/resources');
-  revalidatePath(`/resources/${id}`);
-  revalidatePath('/archives');
-  if (operation === 'delete') redirect('/resources');
 }
 
 export async function saveGoalAction(
   _previousState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const id = value(formData, 'id');
-  let goal: Goal;
-  try {
-    const response = await authenticatedApi(id ? `/goals/${id}` : '/goals', {
-      method: id ? 'PATCH' : 'POST',
-      body: JSON.stringify({
-        title: value(formData, 'title'),
-        description: value(formData, 'description'),
-        categoryId: value(formData, 'categoryId') || (id ? null : undefined),
-        startDate: value(formData, 'startDate') || (id ? null : undefined),
-        targetDate: value(formData, 'targetDate') || (id ? null : undefined),
-        priority: value(formData, 'priority') || undefined,
-        status: value(formData, 'status') || undefined,
-        progress:
-          value(formData, 'progress') === '' ? undefined : Number(value(formData, 'progress')),
-        projectIds: formData.getAll('projectIds').map(String),
-      }),
-    });
-    if (!response.ok) return error(response, "L'objectif n'a pas pu être enregistré.");
-    goal = (await response.json()) as Goal;
-  } catch {
-    return { status: 'error', message: 'API indisponible. Réessayez.' };
-  }
-  revalidatePath('/goals');
-  revalidatePath(`/goals/${goal.id}`);
-  if (!id) redirect(`/goals/${goal.id}`);
-  return { status: 'success', message: 'Objectif enregistré.' };
+  return save(
+    saveGoalOperation(formData),
+    formData,
+    "L'objectif n'a pas pu être enregistré.",
+    'Objectif enregistré.',
+  );
 }
 
 export async function goalLifecycleAction(
   id: string,
-  operation: 'archive' | 'restore' | 'delete',
-): Promise<void> {
-  const response = await authenticatedApi(
-    `/goals/${id}${operation === 'delete' ? '' : `/${operation}`}`,
-    {
-      method: operation === 'delete' ? 'DELETE' : 'POST',
-    },
-  );
-  if (!response.ok)
-    throw new Error(await getApiError(response, "L'action sur l'objectif a échoué."));
-  revalidatePath('/goals');
-  revalidatePath(`/goals/${id}`);
-  revalidatePath('/archives');
-  if (operation === 'delete') redirect('/goals');
+  operation: KnowledgeLifecycle,
+  formData?: FormData,
+): Promise<ActionState> {
+  return changeLifecycle('goal', id, operation, formData, "L'action sur l'objectif a échoué.");
 }

@@ -116,21 +116,22 @@ model User {
   updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
   deletedAt    DateTime? @db.Timestamptz(6)
 
-  categories     Category[]
-  ideas          Idea[]
-  projects       Project[]
-  tasks          Task[]
-  subTasks       SubTask[]
-  goals          Goal[]
-  notes          Note[]
-  attachments    Attachment[]
-  resources      Resource[]
-  tags           Tag[]
-  reminders      Reminder[]
-  activities     Activity[]
-  syncOperations SyncOperation[]
-  calendarEvents CalendarEvent[]
-  sessions       Session[]
+  categories         Category[]
+  ideas              Idea[]
+  projects           Project[]
+  tasks              Task[]
+  subTasks           SubTask[]
+  goals              Goal[]
+  notes              Note[]
+  attachments        Attachment[]
+  resources          Resource[]
+  tags               Tag[]
+  reminders          Reminder[]
+  activities         Activity[]
+  syncOperations     SyncOperation[]
+  idempotencyRecords IdempotencyRecord[]
+  calendarEvents     CalendarEvent[]
+  sessions           Session[]
 }
 
 model Session {
@@ -552,4 +553,22 @@ model SyncOperation {
   @@unique([userId, clientId, clientOperationId])
   @@index([userId, status, createdAt])
   @@index([userId, entityType, entityId])
+}
+
+/// Requêtes déjà exécutées, pour ne pas appliquer deux fois une modification rejouée.
+model IdempotencyRecord {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  key         String    @db.VarChar(100)
+  /// Méthode et chemin de la requête d'origine.
+  target      String    @db.VarChar(255)
+  /// Identifiant et version obtenus, sans le contenu de la ressource.
+  result      Json?
+  completedAt DateTime? @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId, createdAt])
 }

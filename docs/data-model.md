@@ -93,12 +93,14 @@ La progression d’un projet n’est jamais une colonne modifiable indépendamme
 
 Les agrégats synchronisables portent `version`, `createdAt`, `updatedAt` et, lorsque pertinent, `deletedAt`.
 
-Une modification hors ligne envoie sa `baseVersion`. Le serveur compare cette valeur à la version courante dans une transaction :
+Une modification hors ligne envoie la version connue du client (`If-Match`) et une clé d’idempotence (`Idempotency-Key`) :
 
 - même version : application et incrément atomique ;
-- opération déjà connue : renvoi du résultat précédent sans doublon ;
-- version différente : statut `CONFLICT`, réponse de conflit et conservation du payload ;
-- aucune règle « dernier écrit gagne » silencieuse.
+- clé déjà enregistrée dans `IdempotencyRecord` : renvoi du résultat précédent sans doublon ;
+- version différente : réponse `409` avec la version du serveur, la modification reste sur l’appareil jusqu’au choix de l’utilisateur ;
+- aucune règle « dernier écrit gagne » silencieuse sur ces agrégats.
+
+Les catégories, rappels et sous-tâches ne sont pas vérifiés : la dernière modification envoyée l’emporte. La table `SyncOperation`, prévue à la conception, n’est pas utilisée. Voir [pwa-sync.md](pwa-sync.md).
 
 ## 8. Choix de types
 
