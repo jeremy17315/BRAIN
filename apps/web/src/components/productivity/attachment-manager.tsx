@@ -32,6 +32,8 @@ export function AttachmentManager({
         method: 'POST',
         body: new FormData(event.currentTarget),
       });
+      // L'hébergeur refuse les gros fichiers avant BRAIN, sans réponse JSON.
+      if (response.status === 413) throw new Error('Ce fichier est trop volumineux.');
       const body = (await response.json()) as { message?: string | string[] };
       if (!response.ok) {
         const message = Array.isArray(body.message) ? body.message.join(' ') : body.message;

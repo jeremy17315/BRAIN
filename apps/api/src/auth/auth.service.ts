@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { AuthResponse, UserProfile } from '@brain/shared';
 import argon2 from 'argon2';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { EnvironmentVariables } from '../config/environment.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsersService } from '../users/users.service.js';
@@ -16,6 +16,8 @@ import type { LoginDto } from './dto/login.dto.js';
 
 const DUMMY_PASSWORD_HASH =
   '$argon2id$v=19$m=65536,t=3,p=4$dDBctipJmxFPNcv7T8a8Nw$pAzguV+N8Jcq8JW7SkH9JxhwpIr1a1ueheIVDKI7pe4';
+/** Délai pendant lequel un jeton déjà renouvelé redonne le même successeur. */
+const REFRESH_GRACE_MS = 30_000;
 const TOKEN_ISSUER = 'brain-api';
 const TOKEN_AUDIENCE = 'brain-clients';
 
@@ -66,10 +68,13 @@ export class AuthService {
     }
 
     const currentHash = this.hashRefreshToken(refreshToken);
-    const session = await this.prisma.session.findUnique({
-      where: { refreshTokenHash: currentHash },
-      include: { user: true },
-    });
+    const nextRefreshToken = this.nextRefreshToken(refreshToken);
+    const nextHash = this.hashRefreshToken(nextRefreshToken);
+    const session =
+      (await this.prisma.session.findUnique({
+        where: { refreshTokenHash: currentHash },
+        include: { user: true },
+      })) ?? (await this.findJustRenewed(nextHash));
 
     if (
       !session ||
@@ -81,7 +86,6 @@ export class AuthService {
       throw new UnauthorizedException('Session expirée.');
     }
 
-    const nextRefreshToken = this.generateRefreshToken();
     const rotated = await this.prisma.session.updateMany({
       where: {
         id: session.id,
@@ -90,7 +94,7 @@ export class AuthService {
         expiresAt: { gt: new Date() },
       },
       data: {
-        refreshTokenHash: this.hashRefreshToken(nextRefreshToken),
+        refreshTokenHash: nextHash,
         lastUsedAt: new Date(),
         ...(metadata.userAgent === undefined
           ? {}
@@ -101,7 +105,7 @@ export class AuthService {
       },
     });
 
-    if (rotated.count !== 1) {
+    if (rotated.count !== 1 && !(await this.findJustRenewed(nextHash))) {
       throw new UnauthorizedException('La session a déjà été renouvelée.');
     }
 
@@ -191,6 +195,28 @@ export class AuthService {
       refreshTokenExpiresIn,
       user,
     };
+  }
+
+  /**
+   * Successeur d'un jeton, toujours le même : deux requêtes simultanées traitées
+   * par des serveurs différents obtiennent ainsi la même session au lieu que la
+   * seconde déconnecte l'utilisateur. Incalculable sans le secret de l'API.
+   */
+  private nextRefreshToken(token: string): string {
+    return createHmac('sha256', this.config.getOrThrow('JWT_ACCESS_SECRET'))
+      .update(`refresh:${token}`)
+      .digest('base64url');
+  }
+
+  private findJustRenewed(nextHash: string) {
+    return this.prisma.session.findFirst({
+      where: {
+        refreshTokenHash: nextHash,
+        revokedAt: null,
+        lastUsedAt: { gt: new Date(Date.now() - REFRESH_GRACE_MS) },
+      },
+      include: { user: true },
+    });
   }
 
   private generateRefreshToken(): string {

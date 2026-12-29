@@ -1,6 +1,7 @@
 import 'server-only';
 import type { LiveHealthResponse, ReadyHealthResponse } from '@brain/shared';
 import { API_BASE_URL } from './api-base';
+import { clientIpHeaders } from './client-ip';
 
 export interface FoundationStatus {
   api: LiveHealthResponse | null;
@@ -10,8 +11,9 @@ export interface FoundationStatus {
 async function request<T>(path: string): Promise<T | null> {
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
+      headers: clientIpHeaders(new Headers()),
       cache: 'no-store',
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(10_000),
     });
     return (await response.json()) as T;
   } catch {

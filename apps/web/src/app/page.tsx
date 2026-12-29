@@ -25,7 +25,7 @@ const foundations = [
 ];
 
 export default function Home() {
-  const documentationUrl = process.env.NEXT_PUBLIC_API_DOCS_URL ?? 'http://localhost:3001/docs';
+  const documentationUrl = process.env.NEXT_PUBLIC_API_DOCS_URL;
 
   return (
     <main className="min-h-screen overflow-hidden bg-slate-50 text-slate-950">
@@ -66,16 +66,18 @@ export default function Home() {
               Brain Dump et la gestion de projets sont connectés à l’API.
             </p>
           </div>
-          <div className="flex lg:justify-end">
-            <Button
-              size="lg"
-              className="bg-[#111c3d] text-white hover:bg-[#1d2c55]"
-              render={<a href={documentationUrl} target="_blank" rel="noreferrer" />}
-            >
-              Documentation Swagger
-              <ArrowUpRight />
-            </Button>
-          </div>
+          {documentationUrl ? (
+            <div className="flex lg:justify-end">
+              <Button
+                size="lg"
+                className="bg-[#111c3d] text-white hover:bg-[#1d2c55]"
+                render={<a href={documentationUrl} target="_blank" rel="noreferrer" />}
+              >
+                Documentation Swagger
+                <ArrowUpRight />
+              </Button>
+            </div>
+          ) : null}
         </section>
 
         <Suspense fallback={<ServiceStatusLoading />}>

@@ -95,6 +95,23 @@ Pour une exposition distante, placer les services derrière un reverse proxy HTT
 
 Les limites de connexion reposent sur l’adresse du visiteur. Le reverse proxy doit donc l’ajouter à `X-Forwarded-For` (Nginx : `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`) et joindre BRAIN par une adresse privée. Le port Web ne doit être accessible que par lui : un visiteur qui l’atteint directement peut écrire cet en-tête lui-même et contourner la limite.
 
+### Vercel
+
+Deux projets Vercel partent du même dépôt : le site (`apps/web`) et l’API (`apps/api`), réglés par leur `vercel.json`. Tout envoi sur `main` publie les deux. La publication de l’API applique d’abord les migrations en attente (`scripts/vercel-migrate.mjs`), en production seulement.
+
+| Projet | Variables                                                                                      | Origine                   |
+| ------ | ---------------------------------------------------------------------------------------------- | ------------------------- |
+| API    | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`                                                        | base Neon reliée          |
+| API    | `BLOB_READ_WRITE_TOKEN`                                                                        | stockage Blob privé relié |
+| API    | `JWT_ACCESS_SECRET`, `COOKIE_SECURE=true`, `CORS_ORIGINS`, `MAX_ATTACHMENT_SIZE_BYTES=4000000` | à définir                 |
+| Site   | `API_INTERNAL_URL` (adresse de l’API, avec `/api/v1`)                                          | à définir                 |
+| Les 2  | `API_WEB_SECRET` (même valeur, 32 caractères ou plus), `ENABLE_EXPERIMENTAL_COREPACK=1`        | à définir                 |
+
+- `API_WEB_SECRET` réserve l’API au site. Il permet aussi de compter les essais de connexion par visiteur, car Vercel remplace `X-Forwarded-For` entre les deux projets.
+- Vercel refuse les requêtes de plus de 4,5 Mo, d’où la limite de 4 Mo par fichier.
+- Les compteurs d’essais sont en mémoire : ils repartent de zéro quand Vercel démarre un nouveau serveur.
+- Avec `vercel deploy`, `.vercelignore` empêche l’envoi des fichiers `.env`. Ne pas le supprimer.
+
 ## 4. Persistance
 
 Volumes utilisés :

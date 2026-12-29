@@ -7,14 +7,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { Attachment } from '@brain/shared';
 import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { mapAttachment } from '../common/mappers.js';
 import { ActivitiesService } from '../activities/activities.service.js';
 import { EnvironmentVariables } from '../config/environment.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AttachmentStorage } from './attachment-storage.js';
 import type { UploadAttachmentDto } from './dto/attachment.dto.js';
 
 @Injectable()
@@ -22,6 +20,7 @@ export class AttachmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<EnvironmentVariables>,
+    private readonly storage: AttachmentStorage,
     @Optional() private readonly activities?: ActivitiesService,
   ) {}
 
@@ -76,9 +75,7 @@ export class AttachmentsService {
     const extension = this.safeExtension(file.originalname);
     const fileName = `${randomUUID()}${extension}`;
     const storageKey = `${userId}/${fileName}`;
-    const absolutePath = this.resolveStoragePath(storageKey);
-    await mkdir(path.dirname(absolutePath), { recursive: true });
-    await writeFile(absolutePath, file.buffer, { flag: 'wx' });
+    await this.storage.save(storageKey, file.buffer, file.mimetype);
 
     try {
       const attachment = await this.prisma.attachment.create({
@@ -107,7 +104,7 @@ export class AttachmentsService {
       );
       return mapAttachment(attachment);
     } catch (error) {
-      await unlink(absolutePath).catch(() => undefined);
+      await this.storage.remove(storageKey).catch(() => undefined);
       throw error;
     }
   }
@@ -129,11 +126,11 @@ export class AttachmentsService {
     if (!attachment) {
       throw new NotFoundException('Pièce jointe introuvable.');
     }
-    const absolutePath = this.resolveStoragePath(attachment.storageKey);
-    if (!existsSync(absolutePath)) {
+    const stream = await this.storage.open(attachment.storageKey);
+    if (!stream) {
       throw new NotFoundException('Le fichier est absent du stockage.');
     }
-    return { attachment, stream: createReadStream(absolutePath) };
+    return { attachment, stream };
   }
 
   async remove(userId: string, id: string): Promise<void> {
@@ -147,9 +144,7 @@ export class AttachmentsService {
       where: { id },
       data: { deletedAt: new Date() },
     });
-    await unlink(this.resolveStoragePath(attachment.storageKey)).catch(
-      () => undefined,
-    );
+    await this.storage.remove(attachment.storageKey).catch(() => undefined);
     await this.activities?.record(
       userId,
       'ATTACHMENT',
@@ -169,19 +164,8 @@ export class AttachmentsService {
       where: { userId, ...parent },
     });
     for (const attachment of attachments) {
-      await unlink(this.resolveStoragePath(attachment.storageKey)).catch(
-        () => undefined,
-      );
+      await this.storage.remove(attachment.storageKey).catch(() => undefined);
     }
-  }
-
-  private resolveStoragePath(storageKey: string): string {
-    const root = path.resolve(this.config.getOrThrow('UPLOAD_DIR'));
-    const resolved = path.resolve(root, storageKey);
-    if (!resolved.startsWith(`${root}${path.sep}`)) {
-      throw new BadRequestException('Chemin de stockage invalide.');
-    }
-    return resolved;
   }
 
   private safeExtension(originalName: string): string {

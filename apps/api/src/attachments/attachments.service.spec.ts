@@ -5,6 +5,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { EnvironmentVariables } from '../config/environment.js';
+import { DiskStorage } from './attachment-storage.js';
 import { AttachmentsService } from './attachments.service.js';
 
 const uploadDir = path.resolve('uploads/test-attachments');
@@ -41,6 +42,7 @@ describe('AttachmentsService', () => {
     service = new AttachmentsService(
       prisma as unknown as PrismaService,
       config as unknown as ConfigService<EnvironmentVariables>,
+      new DiskStorage(config as unknown as ConfigService<EnvironmentVariables>),
     );
   });
 

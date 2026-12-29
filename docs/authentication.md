@@ -69,7 +69,7 @@ Le fichier `apps/web/src/proxy.ts` couvre toutes les pages protégées et le té
 2. un access token expiré déclenche `/auth/refresh` avec le cookie de refresh ;
 3. les nouveaux cookies sont transmis au navigateur et à la requête serveur courante ;
 4. un refresh refusé efface les cookies et redirige vers `/login` ;
-5. les requêtes simultanées partagent un même refresh pendant 10 secondes, en mémoire du serveur Next.js (à revoir en cas de déploiement sur plusieurs instances) ;
+5. les requêtes simultanées partagent un même refresh pendant 10 secondes, en mémoire du serveur Next.js ; entre plusieurs serveurs, l’API redonne le même jeton pendant 30 secondes ;
 6. si l’API est indisponible, la redirection conserve les cookies.
 
 Le décodage de l’expiration dans le proxy ne constitue pas une vérification de sécurité. Le layout protégé appelle systématiquement `/users/me` ; NestJS vérifie la signature, l’expiration, la session et l’utilisateur.

@@ -17,7 +17,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       headers: { 'Content-Type': 'application/json', ...clientIpHeaders(request.headers) },
       body: JSON.stringify(credentials),
       cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(20_000),
     });
     const body = (await apiResponse.json()) as AuthResponse | { message: string | string[] };
     const response = apiResponse.ok

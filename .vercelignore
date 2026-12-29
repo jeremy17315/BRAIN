@@ -1,0 +1,15 @@
+# La CLI Vercel n'applique pas .gitignore ici : sans ces lignes, `vercel deploy`
+# enverrait les secrets locaux.
+.env
+.env.*
+!.env.example
+.vercel
+node_modules
+dist
+.next
+coverage
+uploads
+backups
+.pg-embedded
+*.log
+*.tsbuildinfo

@@ -29,7 +29,8 @@ interface RefreshedSession {
 
 // Le refresh token est à usage unique : sans partage, deux requêtes simultanées
 // (onglets, préchargements) se le disputent et la perdante déconnecte l'utilisateur.
-// Mémoire locale au processus : suffisant pour l'unique serveur Next.js auto-hébergé.
+// Mémoire locale au processus : entre plusieurs serveurs, l'API prend le relais
+// (`AuthService.refresh` redonne le même jeton pendant 30 secondes).
 const REFRESH_SHARE_MS = 10_000;
 const sharedRefreshes = new Map<string, Promise<RefreshedSession | null>>();
 
@@ -47,7 +48,7 @@ async function requestRefresh(
     },
     body: '{}',
     cache: 'no-store',
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(15_000),
   });
   if (response.status === 401) {
     return null;

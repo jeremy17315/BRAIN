@@ -66,6 +66,12 @@ export class EnvironmentVariables {
   @IsNotEmpty()
   UPLOAD_DIR: string = './uploads';
 
+  /** Si défini, l'API n'accepte que le serveur Web, qui envoie ce secret. */
+  @IsOptional()
+  @IsString()
+  @MinLength(32)
+  API_WEB_SECRET?: string;
+
   @IsIn(['development', 'test', 'production'])
   NODE_ENV: 'development' | 'test' | 'production' = 'development';
 }

@@ -232,11 +232,27 @@ describe('Auth et Users (e2e)', () => {
     expect(refreshed.body.refreshToken).not.toBe(oldRefreshToken);
     expect(refreshed.body.accessToken).not.toBe(loginResponse.body.accessToken);
 
+    // Requête simultanée, traitée par un autre serveur : même session.
+    const concurrent = await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', `brain_refresh=${oldRefreshToken}`)
+      .send({})
+      .expect(200);
+    expect(concurrent.body.refreshToken).toBe(refreshed.body.refreshToken);
+
+    // Délai de grâce écoulé : l'ancien jeton ne vaut plus rien.
+    prisma.session.findUnique.mockReturnValue(null);
+    prisma.session.findFirst.mockResolvedValueOnce(null);
     await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
       .set('Cookie', `brain_refresh=${oldRefreshToken}`)
       .send({})
       .expect(401);
+    const [graceQuery] = prisma.session.findFirst.mock.lastCall ?? [];
+    expect(graceQuery.where).toMatchObject({
+      revokedAt: null,
+      lastUsedAt: { gt: expect.any(Date) },
+    });
   });
 
   it('refuse un access token dont la session est révoquée', async () => {

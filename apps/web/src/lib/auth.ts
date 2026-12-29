@@ -20,7 +20,7 @@ export async function authenticatedApi(path: string, init: RequestInit = {}): Pr
     ...init,
     headers,
     cache: 'no-store',
-    signal: init.signal ?? AbortSignal.timeout(5000),
+    signal: init.signal ?? AbortSignal.timeout(15_000),
   });
 }
 
